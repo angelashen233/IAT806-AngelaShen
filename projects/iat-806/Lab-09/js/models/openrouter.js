@@ -18,6 +18,7 @@ async function chat(prompt) {
       model: MODEL,
       messages: [{ role: "user", content: prompt }],
     }),
+    signal: AbortSignal.timeout(90_000), // the free models can be slow when they're busy
   });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error?.message || `OpenRouter error ${response.status}`);

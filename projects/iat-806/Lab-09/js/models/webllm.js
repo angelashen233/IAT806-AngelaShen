@@ -25,10 +25,11 @@ async function chat(prompt) {
   showProgress("");
   const reply = await ready.chat.completions.create({
     messages: [{ role: "user", content: prompt }],
+    max_tokens: 200, // stops a small model that won't stop talking
   });
   return reply.choices[0].message.content;
 }
 
 // This file is a module, so chat() has to be put on window for the other scripts to find it.
 window.chat = chat;
-window.CHAT_INFO = { way: "WebLLM", model: MODEL, needsKey: false, local: true };
+window.CHAT_INFO = { way: "WebLLM", model: MODEL, needsKey: false, local: true, small: true };

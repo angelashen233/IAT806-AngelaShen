@@ -28,6 +28,31 @@ body {
   padding: 0 16px 32px;
 }
 
+/* links back to the rest of the site */
+.site-nav {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 14px 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  font-size: 0.85rem;
+  border-bottom: 1px solid rgb(246 239 223 / 0.18);
+}
+.site-nav a {
+  color: #c9cee8;
+  text-decoration: none;
+}
+.site-nav a:hover,
+.site-nav a:focus-visible {
+  color: var(--gold);
+}
+.site-nav .site-name {
+  margin-right: auto;
+  font-weight: 640;
+  color: var(--paper);
+}
+
 header,
 main,
 footer {

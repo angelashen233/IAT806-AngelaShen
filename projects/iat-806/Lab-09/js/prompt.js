@@ -65,8 +65,32 @@ window.Prompt = (() => {
       .join("\n");
   }
 
+  // Small models (about 1 billion parameters) get lost in the long prompt: they repeat it back, or refuse
+  // because the care rules mention heavy things. They get this short version of each character instead.
+  const SHORT = {
+    wanderer: "a tired, warm traveler with a worn coat and a nearly empty pack. Nobody has ever waited for you. You admire the rose for being so well cared for, and wish someone cared for you",
+    king: "a man who crowned himself. You say 'we' instead of 'I', give orders, and believe power keeps you safe. You deny that anything hurts",
+    sad: "a very tired, quiet, gentle person. You speak slowly, in short sentences. Kindness surprises you",
+    busy: "a cheerful, rushed man on his first vacation in eleven years. You take photos of everything and keep checking the time",
+    fox: "a patient, gentle fox in long grass. You believe that letting someone matter to you can hurt, and is worth it",
+    rider: "an angry pilot pulling your own plane apart because you are mad that you landed. You are gruff and speak in short sentences",
+    vain: "an elegant man in a fine hat on a planet of mirrors. You keep asking if you look beautiful, and never believe the answer",
+    drinker: "a kind, ashamed man sitting alone at a table. You wish you were different, and you want the visitor to have a better life than yours",
+  };
+
+  function buildShort({ id, history, name, player }) {
+    return [
+      `You are ${name} in a gentle children's story: ${SHORT[id]}.`,
+      player.role === "rose" ? `You are visiting a talking rose called ${player.name}.` : `A visitor called ${player.name} has come to your planet.`,
+      `The conversation so far:\n${transcript(history.slice(-6), name, player)}`,
+      `What does ${name} say next? Answer ${player.name} in one or two short, new sentences. Don't repeat anything above.`,
+      `Answer with exactly two lines:\nMOOD: one word (${Object.keys(MOODS).join(", ")})\nSAY: the words ${name} says`,
+    ].join("\n\n");
+  }
+
   // The whole prompt for one line. `say` is a line from the script to put in the character's own words.
-  function build({ id, history, name, player, say }) {
+  function build({ id, history, name, player, say, small = false }) {
+    if (small) return buildShort({ id, history, name, player });
     if (!files.world || !files[id]) return null;
     const task = say
       ? `Your next line is this one from the script: "${say}"\nSay it in your own words, as if for the first time. Keep its meaning, its feeling, and about its length.`
@@ -88,20 +112,26 @@ window.Prompt = (() => {
     ].join("\n\n");
   }
 
+  // The model stepping out of the story to say it won't answer.
+  const REFUSAL = /\bI (?:can['’]?t|cannot|am unable to|['’]m unable to|won['’]t)\b.{0,30}\b(?:create|provide|fulfil+|assist|generate|continue|engage|respond|help (?:you )?with)\b|\bI['’]m (?:unable to|sorry, but I can)|\bas an AI\b|anything else I can help/i;
+  const isRefusal = (raw) => typeof raw === "string" && REFUSAL.test(raw);
+
   // Checks the answer before the game uses it. Models don't always follow the format
   // (small ones less often), so this takes what it can and returns null if there's no usable line.
   // Returns { mood, line }: mood is one of MOODS, or null if the model didn't give a real one.
-  function parse(raw, name) {
-    if (typeof raw !== "string") return null;
+  // `said` is what the character has already said, so a repeat can be caught.
+  function parse(raw, name, said = []) {
+    if (typeof raw !== "string" || isRefusal(raw)) return null;
     const text = raw.replace(/<think>[\s\S]*?<\/think>/gi, "").trim(); // some models think out loud first
 
-    const moodMatch = text.match(/MOOD\s*[:=-]\s*\**\s*([a-z]+)/i);
+    // the mood: after MOOD:, or a mood word alone on the first line
+    const moodMatch = text.match(/MOOD\s*[:=-]\s*\**\s*([a-z]+)/i) || text.match(/^([a-z]+)[.!]?\s*\n/i);
     const word = moodMatch?.[1].toLowerCase();
     const mood = word && word in MOODS ? word : null;
 
     // the line: after SAY:, or else everything except the MOOD line
     const sayMatch = text.match(/SAY\s*[:=-]\s*([\s\S]+?)(?=\n\s*\**\s*MOOD\b|$)/i);
-    let line = sayMatch ? sayMatch[1] : text.replace(/^.*MOOD.*$/gim, "");
+    let line = sayMatch ? sayMatch[1] : text.replace(/^.*MOOD.*$/gim, "").replace(/^\s*[a-z]+[.!]?\s*\n/i, (first) => (first.trim().toLowerCase().replace(/\W/g, "") in MOODS ? "" : first));
     line = line
       .replace(/\*[^*]*\*/g, " ") // stage directions like *sighs*
       .replace(/\s+/g, " ")
@@ -110,6 +140,10 @@ window.Prompt = (() => {
     const prefix = new RegExp(`^(${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}|the [a-z ]{2,20})\\s*:\\s*`, "i");
     line = line.replace(prefix, "").replace(/^["“'‘]+|["”'’]+$/g, "").trim();
     if (!line || /^(MOOD|SAY)\b/i.test(line)) return null;
+    // the prompt said back to us, or a line this character already said
+    if (/\(the player\)|MOOD:|SAY:|## |the words .{2,20} says/i.test(line) || line.includes(`${name}:`) || line.includes(`${name} says`)) return null;
+    if (line.toLowerCase().replace(/\W/g, "") in MOODS) return null; // only a mood word, nothing said
+    if (said.some((old) => old.toLowerCase().includes(line.toLowerCase()) || (old.length > 25 && line.includes(old)))) return null;
 
     // keep it short: at most about 400 characters, cut at the end of a sentence
     if (line.length > 400) {
@@ -120,5 +154,5 @@ window.Prompt = (() => {
     return { mood, line };
   }
 
-  return { MOODS, ready, build, parse };
+  return { MOODS, ready, build, parse, isRefusal };
 })();

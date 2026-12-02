@@ -296,8 +296,15 @@ async function askAgent(conv, say) {
     setStatus("offline", "the character files couldn't be loaded: open the game with Live Server");
     return null;
   }
+  // Models on this computer only write replies: they're slow, so the story's own lines keep their
+  // written versions. And when the player's words sound like real distress, a small model isn't
+  // asked: the written caring reply is used instead.
+  const small = Boolean(window.CHAT_INFO?.small);
+  if (say && window.CHAT_INFO?.local) return null;
+  if (small && DISTRESS.test(lastSaid(conv))) return null;
   const name = CHARS[conv.id].name;
   const prompt = Prompt.build({
+    small,
     id: conv.id,
     history: conv.history,
     name,
@@ -305,8 +312,12 @@ async function askAgent(conv, say) {
     say,
   });
   try {
-    const answer = Prompt.parse(await window.chat(prompt), name);
+    const raw = await window.chat(prompt);
+    const said = conv.history.filter((turn) => turn.role === "assistant").map((turn) => turn.content);
+    const answer = Prompt.parse(raw, name, said);
     setStatus("online");
+    // a model that stops to mention a crisis line may have noticed something the distress check missed
+    if (Prompt.isRefusal(raw) && /helpline|hotline|lifeline|crisis|suicide/i.test(raw)) showSupport();
     if (!answer) return null; // the model didn't follow the format this time
     showMood(conv.id, answer.mood);
     return answer.line;
