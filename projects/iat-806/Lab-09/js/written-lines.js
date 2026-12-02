@@ -229,7 +229,34 @@ window.Script = (() => {
     return pick(lines);
   }
 
+  // What each character might say in the picture's chat bubble without the AI, when no reaction fits.
+  const SMALL_TALK = {
+    wanderer: ["I've walked a long way to stand still for a minute.", "My pack's nearly empty. It never gets lighter, though."],
+    king: ["We are listening. Kings can do that, if they choose.", "You may continue."],
+    sad: ["...It's quiet here. I don't mind it.", "...You're still here. That's nice."],
+    busy: ["Say that again, but facing the light!", "I'm listening! I'm also checking the time."],
+    fox: ["Sit a little closer, if you like. Not too close.", "The grass is listening as well."],
+    rider: ["Hand me that bolt. Or don't.", "You talk a lot for someone that small."],
+    vain: ["Do go on. This is my better side.", "And the hat? You haven't mentioned the hat."],
+    drinker: ["It's good to have somebody at the table.", "Don't mind me. Go on."],
+    rose: ["There's a draught. I'm not complaining. I'm only saying there's a draught.", "I have thorns, you know. Three of them.", "You may stay a while. If you have nothing better to do."],
+    traveler: ["Do you think a rose knows when you're thinking about it?", "I'd like to see another sunset. Would you?", "How far have you come?"],
+  };
+  for (const id of ["rose", "traveler"]) {
+    REACTIONS[id] = { hurt: ["Please don't keep that to yourself. You matter. Tell someone close to you, today, and stay with them."] };
+  }
+
+  // Without the AI: do the rose's words show sadness about a visitor leaving?
+  // `feeling` is written right after they've gone, so sad words are enough there.
+  // `said` is from the visit, so it has to be about staying, going or missing them.
+  const SAD = /\b(sad|miss(ing)?|lonely|alone|empty|cry(ing)?|tears?|heartbroken|hurts?|ache|sorrow|wish (they|he|she|you)('d| had| would)? (stay|stayed|come back)|come back|too quiet)\b/i;
+  const STAY = /\b(don'?t (go|leave)|do not (go|leave)|(please|could you|wish you('d| would)?) stay|stay (a while|with me|longer)|i('ll| will)? miss you|come back)\b/i;
+  const NOT_SAD = /\b(not|n'?t|never|no longer) (\w+ ){0,2}(sad|miss|lonely|alone|cry|hurt|empty)/i;
+  const sadGoodbye = (said, feeling) => (SAD.test(feeling) && !NOT_SAD.test(feeling)) || (STAY.test(said) && !NOT_SAD.test(said) && !feeling);
+
   return {
+    sadGoodbye,
+    smallTalk: (id) => pick(SMALL_TALK[id]),
     classify,
     faceFor: (text) => FACE[classify(text)],
     react,

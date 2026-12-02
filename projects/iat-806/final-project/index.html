@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>What Makes You Continue? — Angela Shen</title>
+    <link rel="icon" type="image/png" href="../../../Image/Icon/favicon-32.png" />
+    <link rel="apple-touch-icon" href="../../../Image/Icon/favicon-180.png" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Poppins:wght@400;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../../../style.css" />
+    <link rel="stylesheet" href="final.css" />
+
+    <script src="https://cdn.jsdelivr.net/npm/p5@2.3.3/lib/p5.min.js"></script>
+    <script src="Balloon.js"></script>
+    <script src="Person.js"></script>
+    <script src="BalloonHistory.js"></script>
+    <script src="sketch.js"></script>
+  </head>
+  <body>
+    <header>
+      <a class="site-name" href="../../../index.html">Angela Shen</a>
+      <nav>
+        <a href="../../../index.html">Home</a>
+        <a href="../../../about.html">About</a>
+        <a href="../../index.html">Projects</a>
+      </nav>
+    </header>
+
+    <main>
+      <a class="back" href="../index.html">&larr; IAT 806</a>
+
+      <h1>What makes you continue?</h1>
+      <p class="tagline">
+        Hangman, the other way round. Every reply becomes a balloon, and every balloon lifts.
+      </p>
+
+      <div class="full-bleed picture">
+        <!-- on a wide screen the question is written on the paper, left of the person, like in my sketch -->
+        <form id="form">
+          <label for="reply">What makes you continue?</label>
+          <div class="row">
+            <input id="reply" type="text" maxlength="140" autocomplete="off" placeholder="A person, a song…" />
+            <button type="submit">Send it up</button>
+          </div>
+          <p class="small">No names needed. Anyone using this computer can read the balloons.</p>
+        </form>
+        <div id="sketch-holder"></div>
+        <!-- opens when a balloon is clicked -->
+        <div id="reading" role="status" hidden>
+          <p id="reading-text"></p>
+          <button type="button" id="reading-close">Close</button>
+          <button type="button" id="reading-remove">Remove this one</button>
+        </div>
+      </div>
+
+      <!-- shown instead of adding the reply, when it sounds like someone may be struggling -->
+      <section id="care" tabindex="-1" hidden>
+        <p>
+          <strong>Thank you for writing that. You don't have to carry it alone.</strong> In Canada, call or text
+          <strong>9-8-8</strong>, any time. If you're in danger right now, call <strong>9-1-1</strong>. Elsewhere,
+          <a href="https://findahelpline.com" target="_blank" rel="noopener">findahelpline.com</a> lists a line near you.
+        </p>
+        <p>Your words haven't been saved or shown to anyone. What would you like to do with them?</p>
+        <button type="button" id="care-private">Keep them private</button>
+        <button type="button" id="care-share">Send them up as a balloon</button>
+      </section>
+
+      <p id="count" aria-live="polite"></p>
+      <details>
+        <summary>Read every reply</summary>
+        <ol id="list"></ol>
+      </details>
+      <div class="row">
+        <button type="button" id="save-text">Save the replies</button>
+        <button type="button" id="save-picture">Save the picture</button>
+        <button type="button" id="start-again">Let the balloons go</button>
+      </div>
+
+      <h2>About this project</h2>
+      <p>
+        In Hangman, each mistake brings a person closer to the end. I turned that around. Here someone is already stuck,
+        and the only thing a reply can do is lift them. Each one also fills in a letter of the word, and there's no way to
+        lose.
+      </p>
+      <p>
+        The replies are saved in this browser, so by the end of a class the sky holds everyone's. Click a balloon to read
+        it.
+      </p>
+      <p class="small">
+        If you're having a hard time, you can call or text 9-8-8 in Canada, any time, or find a line near you at
+        <a href="https://findahelpline.com" target="_blank" rel="noopener">findahelpline.com</a>.
+      </p>
+    </main>
+
+    <footer>
+      <p><a href="../index.html">&larr; Back to IAT 806</a></p>
+    </footer>
+  </body>
+</html>

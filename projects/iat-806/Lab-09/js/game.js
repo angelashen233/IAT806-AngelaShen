@@ -27,6 +27,9 @@ const CHARS = {
   rider: { name: "The Plane Rider" },
   vain: { name: "The Vain One" },
   drinker: { name: "The Drinker" },
+  // these two only talk in the picture, when they aren't the player (picture-chat.js)
+  rose: { name: "The Rose" },
+  traveler: { name: "The Little Traveler" },
 };
 
 // ---------------------------------------------------------------------------
@@ -39,9 +42,15 @@ function resetState() {
     name: "little traveler", // what the player is called
     calledThe: "the little traveler", // the same, ready for a sentence ("You are the little traveler.")
     role: "traveler", // "rose" or "traveler"
+    chosen: false, // true once the player has chosen which of the two they are
+    visited: [], // the planets the traveler has been to, in order
+    takenBy: null, // the visitor the rose went away with, if they did
     hasTraveled: false, // true once the traveler has become the rose
     petals: 5,
     thoughts: [], // everything the player wondered, for the ending
+    story: [], // everything said and chosen, in order: [number, who, words] (keepsake.js)
+    notMine: new Set(), // the numbers of lines in the story that were written for the player, not by them
+    play: PlayData.begin(), // how much they listen, skip and answer, as numbers (play-data.js)
     moods: {}, // how each character felt when the player left them, from the model's MOOD answers
     path: "traveler", // the path chosen at the start, saved with their answers
     saving: false, // whether they agreed to have their answers saved
@@ -74,7 +83,14 @@ const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 // ---------------------------------------------------------------------------
 // Writing to the page
 // ---------------------------------------------------------------------------
+// Remembers something for the keepsake at the end.
+function keep(who, text) {
+  S.story.push([S.story.length, who, text]);
+}
+
 function addLine(kind, text, who) {
+  if (kind === "speech" || kind === "you") keep(who, text);
+  if (kind === "thought") keep("You thought", text);
   const p = document.createElement("p");
   p.className = kind;
   if (who) {
@@ -90,15 +106,62 @@ function addLine(kind, text, who) {
 }
 
 // Narration is read aloud (voice.js) and the story waits for each line to be read.
+// Clicking the words goes straight to the next line, and "Skip ahead" goes to the next choice.
+let skipping = false; // true from "Skip ahead" until the player has something to do
+let nextLine = () => {};
+let hurries = 0; // how many times they've clicked to go faster
+
+// Was a line heard to the end, or did they click past it while it was being told?
+function countLine(before) {
+  if (hurries === before) S.play.listened += 1;
+  else if (skipping) S.play.skipped += 1;
+  else S.play.next += 1;
+}
+const savePlay = (finished = false) =>
+  PlayData.save(S.play, { finished, path: S.chosen ? S.path : "", voice: window.Voice?.isOn() ? "on" : "off", model: aiState === "online" ? window.CHAT_INFO.model : "written lines", petals: S.petals });
+const hurryEl = $("#hurry");
+
 async function narrate(...texts) {
+  hurryEl.classList.add("on");
   for (const text of texts) {
     const line = addLine("narration", text);
-    await Promise.all([sleep(500), window.Voice?.say(text, "narrator", line)]);
+    if (skipping) {
+      S.play.skipped += 1;
+      continue;
+    }
+    const before = hurries;
+    await Promise.race([
+      Promise.all([sleep(500), window.Voice?.say(text, "narrator", line)]),
+      new Promise((resolve) => (nextLine = resolve)),
+    ]);
+    countLine(before);
   }
+  hurryEl.classList.remove("on");
 }
 
-// Clicking the story text skips the line being read aloud.
-logEl.addEventListener("click", () => window.Voice?.skip());
+// When the buttons or the text box take up room, the newest words stay in view.
+let follow = true; // not at the ending, where the page opens at the results
+new ResizeObserver(() => {
+  if (follow) logEl.scrollTop = logEl.scrollHeight;
+}).observe(logEl);
+
+function hurry() {
+  hurries += 1;
+  window.Voice?.stop();
+  nextLine();
+}
+logEl.addEventListener("click", hurry);
+$("#skip").addEventListener("click", () => {
+  // with a choice already on screen there's nothing to skip to: this only stops the reading
+  skipping = !controls.childElementCount;
+  hurry();
+});
+
+// Called when the player has something to choose or type: the skipping is over.
+function yourTurn() {
+  if (skipping) window.Voice?.stop();
+  skipping = false;
+}
 
 function clearControls() {
   controls.replaceChildren();
@@ -119,20 +182,40 @@ function makeButton(label, primary, onClick) {
 // A row of buttons. Resolves with the value of the one clicked.
 function choose(options) {
   return new Promise((resolve) => {
+    yourTurn();
     clearControls();
     const row = document.createElement("div");
     row.className = "choices";
     options.forEach((option, i) => {
       row.append(
         makeButton(option.label, i === 0, () => {
+          if (!/^Begin/.test(option.label)) keep("You chose", option.label);
           clearControls();
           resolve(option.value);
         }),
       );
+      row.lastChild.dataset.value = option.value;
     });
     controls.append(row);
-    row.querySelector("button").focus();
+    if (!window.PictureChat?.isOpen()) row.querySelector("button").focus(); // don't interrupt typing in the picture
   });
+}
+
+// Like choose(), but the player can also click the choice in the picture: anyone (or any planet) there
+// whose name is the value of a button. The buttons stay, for keyboards and screen readers.
+function chooseInPicture(options) {
+  window.PictureChat?.close();
+  const chosen = choose(options);
+  for (const { value } of options) stage.querySelector(`.poke[data-poke="${value}"]`)?.classList.add("pickable");
+  return chosen.finally(() => stage.querySelectorAll(".pickable").forEach((el) => el.classList.remove("pickable")));
+}
+
+// Clicks the button for something picked in the picture. False if it isn't a choice right now.
+function pickInPicture(target) {
+  if (!target.classList.contains("pickable") || controls.inert) return false;
+  bounce(target);
+  controls.querySelector(`[data-value="${target.dataset.poke}"]`)?.click();
+  return true;
 }
 
 // A text box with buttons. Buttons marked needsText won't go until something is typed.
@@ -140,6 +223,7 @@ function choose(options) {
 // `suggestions` are things the player might say (written-lines.js): tapping one puts it in the box to send or change.
 function ask({ placeholder, buttons, suggestions = [] }) {
   return new Promise((resolve) => {
+    yourTurn();
     clearControls();
     const box = document.createElement("textarea");
     box.rows = 2;
@@ -174,6 +258,13 @@ function ask({ placeholder, buttons, suggestions = [] }) {
         box.focus();
         return;
       }
+      if (option.value !== "name") {
+        const answered = text && option.value !== "leave";
+        S.play.lengths.push(answered ? text.length : 0);
+        if (answered) S.play.words.push(text.split(/\s+/).length);
+        savePlay();
+      }
+      if (/^(leave|keep)$/.test(option.value)) keep("You chose", option.label); // "Move on", "Keep it to yourself"…
       clearControls();
       resolve({ value: option.value, text });
     };
@@ -186,7 +277,7 @@ function ask({ placeholder, buttons, suggestions = [] }) {
     });
 
     controls.append(box, row);
-    box.focus();
+    if (!window.PictureChat?.isOpen()) box.focus();
   });
 }
 
@@ -207,9 +298,12 @@ $("#support-close").addEventListener("click", () => {
 // ---------------------------------------------------------------------------
 // A conversation keeps the history the agent sees: the whole scene so far goes into every prompt,
 // because the model forgets everything between calls. It starts with a [scene] line of narration.
+let activeConv = null; // the conversation in the scene now, shared with the picture's chat bubble
+
 function meet(id, scene) {
   showMood(null); // a new character: nobody's mood yet
-  return { id, history: [{ role: "user", content: `[${scene}]` }] };
+  activeConv = { id, history: [{ role: "user", content: `[${scene}]` }] };
+  return activeConv;
 }
 
 // ---------------------------------------------------------------------------
@@ -219,16 +313,16 @@ const moodEl = $("#mood");
 const MOOD_FACE = { happy: "smile", calm: "calm", curious: "curious", surprised: "surprised", worried: "worried", sad: "sad", angry: "angry" };
 
 // Shows how a character feels: their face on the stage, the colours of the scene (style.css,
-// #stage[data-mood]) and a line under the picture. The last mood is remembered for the ending.
+// #stage[data-feeling]) and a line under the picture. The last mood is remembered for the ending.
 function showMood(id, mood) {
   if (!id || !mood) {
-    delete stage.dataset.mood;
+    delete stage.dataset.feeling;
     moodEl.textContent = "";
     return;
   }
-  S.moods[id] = mood;
+  if (id !== "rose" && id !== "traveler") S.moods[id] = mood; // the ending counts the people you met
   setFace(id, MOOD_FACE[mood]);
-  stage.dataset.mood = mood;
+  stage.dataset.feeling = mood; // not data-mood: that's the place's weather, set by draw()
   moodEl.textContent = `${Prompt.MOODS[mood]} ${CHARS[id].name} seems ${mood}.`;
   moodEl.classList.remove("changed");
   void moodEl.offsetWidth; // restarts the little pop animation
@@ -247,15 +341,22 @@ function leftFeeling(id) {
 function says(conv, text) {
   conv.history.push({ role: "assistant", content: text });
   const line = addLine("speech", text, CHARS[conv.id].name);
-  window.Voice?.say(text, conv.id, line); // read in their own voice, after whatever is being read now
+  // read in their own voice, after whatever is being read now
+  if (skipping) S.play.skipped += 1;
+  else if (window.Voice?.isOn()) {
+    const before = hurries;
+    Voice.say(text, conv.id, line).then(() => countLine(before));
+  }
   pokeFigure(conv.id, false); // they move a little as they speak
 }
 
 // Something the player says out loud to the character. Lines the story writes for them
 // (scripted) aren't saved as their answers.
-function playerSays(conv, text, { scripted = false } = {}) {
+// `own` is for their own words when those have already been saved as a thought.
+function playerSays(conv, text, { scripted = false, own = !scripted } = {}) {
   conv.history.push({ role: "user", content: text });
   addLine("you", text, "You");
+  if (!own) S.notMine.add(S.story.length - 1);
   // the traveler's face follows what they say
   if (S.role === "traveler" && window.Script) setFace("traveler", Script.faceFor(text));
   if (scripted) return;
@@ -270,6 +371,7 @@ async function happens(conv, text) {
 }
 
 let aiState = "unknown";
+let agentBusy = false; // true while the model is writing an answer
 let offlineNoted = false;
 
 let offlineReason = "";
@@ -308,11 +410,12 @@ async function askAgent(conv, say) {
     id: conv.id,
     history: conv.history,
     name,
-    player: { name: S.name, role: S.role, hasTraveled: S.hasTraveled },
+    player: { name: S.name, role: S.chosen ? S.role : "visitor", hasTraveled: S.hasTraveled, visited: S.visited },
     say,
   });
   try {
-    const raw = await window.chat(prompt);
+    agentBusy = true;
+    const raw = await window.chat(prompt).finally(() => (agentBusy = false));
     const said = conv.history.filter((turn) => turn.role === "assistant").map((turn) => turn.content);
     const answer = Prompt.parse(raw, name, said);
     setStatus("online");
@@ -405,7 +508,7 @@ async function wonder(conv, { tell, reply }) {
     if (DISTRESS.test(text)) showSupport();
   }
   if (value === "tell") {
-    playerSays(conv, text, { scripted: true }); // already saved above, as a thought they told
+    playerSays(conv, text, { scripted: true, own: true }); // already saved above, as a thought they told
     await talk(conv, reply);
     return true;
   }
@@ -425,6 +528,58 @@ async function wonderAlone(about, id) {
     if (DISTRESS.test(text)) showSupport();
     addLine("thought", text);
   }
+  return text;
+}
+
+// ---------------------------------------------------------------------------
+// The rose's petals. One always falls after the king touches the rose. Another falls each time the
+// player shows they're sad that a visitor has left: with the king's, that makes five, all of them.
+// ---------------------------------------------------------------------------
+// Is the player sad that this visitor left? The model decides; without it, the words do.
+async function sadTheyLeft(conv, feeling) {
+  const said = conv.history
+    .filter((turn) => turn.role === "user" && !turn.content.startsWith("["))
+    .map((turn) => turn.content)
+    .join(" ");
+  // real distress is never part of the score: the help note has been shown instead
+  if (DISTRESS.test(said) || DISTRESS.test(feeling)) return false;
+  if (!said && !feeling) return false;
+  if (typeof window.chat === "function" && aiState !== "offline") {
+    try {
+      agentBusy = true;
+      const raw = await window.chat(Prompt.buildGoodbye({ name: CHARS[conv.id].name, said, feeling }));
+      const answer = Prompt.parseGoodbye(raw);
+      if (answer !== null) return answer;
+    } catch (error) {
+      console.warn("chat() failed:", error);
+    } finally {
+      agentBusy = false;
+    }
+  }
+  return Script.sadGoodbye(said, feeling);
+}
+
+// After a visitor has gone: how does the rose feel? `feeling` is given if the story has already asked.
+async function goodbye(conv, feeling) {
+  if (feeling === undefined) {
+    const { text } = await ask({
+      placeholder: "They've gone. How do you feel? (You can leave it blank.)",
+      suggestions: ["I miss them already.", "I'm glad they came.", "I like the quiet."],
+      buttons: [{ label: "Continue", value: "ok" }],
+    });
+    feeling = text;
+    if (text) {
+      S.thoughts.push({ who: `${CHARS[conv.id].name}, leaving`, text, told: false });
+      record(conv.id, "thought", text);
+      if (DISTRESS.test(text)) showSupport();
+      addLine("thought", text);
+    }
+  }
+  if (!(await sadTheyLeft(conv, feeling))) return;
+  S.petals -= 1;
+  drawRose(null, true);
+  window.Sound?.cue("petal");
+  await narrate("You're sad to see them go. A petal lets go too, and drifts down beside your roots.");
 }
 
 // ---------------------------------------------------------------------------
@@ -569,7 +724,7 @@ const DEFS = `<defs>
     <stop offset=".7" stop-color="#6ccff6" stop-opacity=".45"/><stop offset="1" stop-color="#6ccff6" stop-opacity="0"/>
   </linearGradient>
   <clipPath id="pclip"><circle cx="200" cy="420" r="240"/></clipPath>
-  <mask id="crescent"><circle r="9" fill="#fff"/><circle cx="4" cy="-2" r="8" fill="#000"/></mask>
+  <radialGradient id="contact"><stop offset="0" stop-color="#05040f" stop-opacity=".55"/><stop offset=".55" stop-color="#05040f" stop-opacity=".32"/><stop offset="1" stop-color="#05040f" stop-opacity="0"/></radialGradient>
 </defs>`;
 
 // Players who prefer reduced motion get a still picture.
@@ -579,7 +734,8 @@ const many = (n, make) => Array.from({ length: n }, (_, i) => make(i)).join("");
 
 // The sky is built once and stays put between scenes, so its slow motions never jump:
 // nebulae, the Milky Way, stars that turn slowly overhead, far-off planets drifting,
-// a crescent moon and shooting stars.
+// and shooting stars. The sky goes all the way round the planet, so turning (lookAround) always finds
+// more of it. Light comes from the left, where the sun is in the places that show one.
 const SKY = (() => {
   let seed = 7;
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -599,24 +755,64 @@ const SKY = (() => {
   const sparkle = (x, y, s, delay = 0) =>
     `<g transform="translate(${x},${y}) scale(${s})"><circle r="5" fill="url(#glow)" opacity=".5"/>
       <path class="twinkle" style="animation-delay:${delay}s" d="M0 -5 L1 -1 L5 0 L1 1 L0 5 L-1 1 L-5 0 L-1 -1Z" fill="#fff8dc"/></g>`;
-  return `<rect x="-20" y="-20" width="440" height="270" fill="url(#sky)"/>
+  // the rest of the sky, out of sight until you turn: stars in a wide ring round the planet
+  const farStars = [0.6, 1.2, 1.9].map((size, s) => {
+    let d = "";
+    for (let i = 0; i < [725, 400, 104][s]; i++) {
+      const a = rand() * Math.PI * 2;
+      const r = Math.sqrt(230 ** 2 + rand() * (600 ** 2 - 230 ** 2));
+      const x = PLANET.cx + Math.cos(a) * r;
+      const y = PLANET.cy + Math.sin(a) * r;
+      if (x > -40 && x < 440 && y > -10 && y < 235) continue; // the part above already has its stars
+      d += `M${x.toFixed(1)} ${y.toFixed(1)}h.01`;
+    }
+    return `<path d="${d}" stroke="${["#fff", "#e4ebff", "#fff0cf"][s]}" stroke-width="${size}" stroke-linecap="round" opacity="${[0.6, 0.7, 0.85][s]}"/>`;
+  }).join("");
+  // and things to find there. deg is how far round the sky from the top, r how far out.
+  const there = (deg, r, markup) => `<g transform="rotate(${deg} ${PLANET.cx} ${PLANET.cy}) translate(${PLANET.cx},${PLANET.cy - r})">${markup}</g>`;
+  const globe = (r, light, dark) => `<circle r="${r}" fill="${light}"/><path d="M0 -${r} A${r} ${r} 0 0 1 0 ${r} A${r * 1.45} ${r * 1.45} 0 0 0 0 -${r}Z" fill="${dark}"/>`;
+  const beyond = [
+    there(52, 350, `<g transform="rotate(-24)"><ellipse rx="34" ry="12" fill="url(#neb-violet)"/><ellipse rx="9" ry="4.5" fill="url(#glow)"/>
+      <path d="M0 0 Q12 -9 24 -2 M0 0 Q-12 9 -24 2 M3 3 Q15 5 27 -5 M-3 -3 Q-15 -5 -27 5" stroke="#d9d0ff" stroke-width="1.6" fill="none" opacity=".55" stroke-linecap="round"/></g>`),
+    there(84, 345, `${globe(13, "#86c7b4", "#4e8c80")}<g transform="translate(26,-16)">${globe(6, "#f0c987", "#b98d4d")}</g>`),
+    there(116, 355, `<path d="M0 0 L54 -20 L50 -8Z" fill="#cfe6ff" opacity=".35"/><circle r="9" fill="url(#glow)" opacity=".7"/><circle r="3.2" fill="#f2f8ff"/>`),
+    // a constellation shaped like a rose
+    there(150, 345, `<path d="M0 36 L-2 8 L-14 -4 L-9 -18 L0 -10 L9 -18 L14 -4 L-2 8 M-1 22 L14 14" stroke="#cdd8ff" stroke-width=".7" fill="none" opacity=".6"/>
+      ${[[0, 36], [-2, 8], [-14, -4], [-9, -18], [0, -10], [9, -18], [14, -4], [14, 14], [-1, 22]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.7" fill="#fff8dc"/>`).join("")}`),
+    there(186, 350, `${globe(19, "#a987d6", "#6a4b99")}<ellipse rx="33" ry="7" fill="none" stroke="#dcc8f5" stroke-width="2.2" transform="rotate(14)"/>`),
+    there(222, 345, [[-24, 3, 4], [-11, -8, 6], [2, 4, 5], [15, -6, 3], [24, 6, 5]].map(([x, y, r]) => `<path d="M${x - r} ${y} L${x - r * 0.4} ${y - r} L${x + r * 0.7} ${y - r * 0.7} L${x + r} ${y + r * 0.3} L${x} ${y + r}Z" fill="#8d8496"/>`).join("")),
+    there(258, 350, `${globe(11, "#e98f8f", "#a95560")}`),
+    there(296, 345, `<circle r="26" fill="url(#neb-teal)"/><circle r="15" fill="none" stroke="#8fe3ea" stroke-width="3" opacity=".35"/><circle r="2" fill="#fff"/>`),
+    // higher up, seen in the taller picture of the book layout
+    there(-14, 505, `<g transform="rotate(18) scale(1.15)"><ellipse rx="36" ry="13" fill="url(#neb-rose)"/><ellipse rx="10" ry="4.5" fill="url(#glow)"/>
+      <path d="M0 0 Q13 -10 26 -2 M0 0 Q-13 10 -26 2 M3 3 Q16 6 29 -5 M-3 -3 Q-16 -6 -29 5" stroke="#ffe0ea" stroke-width="1.6" fill="none" opacity=".5" stroke-linecap="round"/></g>`),
+    there(13, 475, `${globe(10, "#7fb0d9", "#4a789f")}<ellipse rx="17" ry="3.6" fill="none" stroke="#cfe4f5" stroke-width="1.4" transform="rotate(-12)"/>`),
+    ...[-20, -8, -3, 5, 9, 19, 60, 100, 140, 180, 220, 260, 300].map((deg, i) => there(deg, 445 + ((i * 47) % 95), sparkle(0, 0, 0.55 + (i % 3) * 0.2, i * 0.4))),
+    there(75, 500, globe(12, "#d9b36c", "#95743a")),
+    there(165, 505, `${globe(15, "#8fb58a", "#56794f")}`),
+    there(250, 495, `${globe(9, "#c98bb9", "#86527a")}<ellipse rx="16" ry="3.4" fill="none" stroke="#eccbe2" stroke-width="1.3" transform="rotate(20)"/>`),
+  ].join("");
+  return `<rect x="-20" y="-160" width="440" height="410" fill="url(#sky)"/>
     <ellipse class="nebula" cx="90" cy="60" rx="130" ry="62" fill="url(#neb-violet)"/>
     <ellipse class="nebula" style="animation-delay:-7s" cx="305" cy="118" rx="150" ry="58" fill="url(#neb-rose)"/>
     <ellipse class="nebula" style="animation-delay:-14s" cx="215" cy="28" rx="115" ry="40" fill="url(#neb-teal)"/>
+    <g class="turn-sky">
     <g class="sky-turn">
+      ${farStars}
       <ellipse cx="200" cy="82" rx="300" ry="34" fill="url(#band)" transform="rotate(-15.7 200 82)"/>
       ${band}${stars}
       ${sparkle(48, 34, 1)}${sparkle(212, 22, 0.8, 1.2)}${sparkle(368, 96, 0.9, 0.6)}${sparkle(120, 120, 0.6, 2)}${sparkle(262, 70, 0.5, 2.6)}
     </g>
     <g transform="translate(330,44)"><g class="drift">
-      <circle r="11" fill="#c98e6e"/><path d="M-11 0 A11 11 0 0 0 11 0" fill="#a76c52"/>
+      <circle r="11" fill="#c98e6e"/><path d="M0 -11 A11 11 0 0 1 0 11 A16 16 0 0 0 0 -11Z" fill="#a76c52"/>
       <path d="M-9 -4 Q0 -6 9 -3" stroke="#e0a988" stroke-width="1.2" fill="none" opacity=".6"/>
       <ellipse rx="20" ry="4.5" fill="none" stroke="#e9c9a7" stroke-width="1.6" transform="rotate(-18)"/>
     </g></g>
     <g transform="translate(160,46)"><g class="drift slow">
       <circle r="10" fill="url(#glow)" opacity=".18"/><circle r="4" fill="#6fa3d8"/><circle cx="-1.2" cy="-1.2" r="1.6" fill="#a9d0f2" opacity=".8"/>
     </g></g>
-    <g transform="translate(66,70)"><circle r="24" fill="url(#glow)" opacity=".2"/><circle r="9" fill="#f6efd2" mask="url(#crescent)"/></g>
+    ${beyond}
+    </g>
     <g transform="translate(300,18)"><g class="shoot"><path d="M0 0 L26 -10" stroke="url(#glow)" stroke-width="1.6" stroke-linecap="round"/><circle r="1.6" fill="#fff"/></g></g>
     <g transform="translate(150,30)"><g class="shoot" style="animation-delay:5s;animation-duration:13s"><path d="M0 0 L20 -8" stroke="url(#glow)" stroke-width="1.2" stroke-linecap="round"/><circle r="1.2" fill="#fff"/></g></g>`;
 })();
@@ -625,20 +821,20 @@ const SKY = (() => {
 // drawn behind the planet. The rose's planet has a sunset every minute or so.
 const horizon = (color, opacity) =>
   `<linearGradient id="hz" x1="0" y1="0" x2="0" y2="1"><stop offset=".3" stop-color="${color}" stop-opacity="0"/><stop offset="1" stop-color="${color}" stop-opacity="${opacity}"/></linearGradient>
-   <rect x="-20" y="-20" width="440" height="270" fill="url(#hz)"/>`;
+   <rect x="-20" y="-160" width="440" height="410" fill="url(#hz)"/>`;
 
 const SKY_MOODS = {
   rose: () => `${horizon("#f29a9a", 0.28)}
     <linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset=".15" stop-color="#ff9f7a" stop-opacity="0"/><stop offset="1" stop-color="#ffb070" stop-opacity=".6"/></linearGradient>
-    <rect class="dusk" x="-20" y="-20" width="440" height="270" fill="url(#dusk)"/>
-    <g transform="translate(332,128)"><g class="sun"><circle r="44" fill="url(#sunglow)"/><circle r="12" fill="url(#sun)"/></g></g>`,
+    <rect class="dusk" x="-20" y="-160" width="440" height="410" fill="url(#dusk)"/>
+    <g class="turn-float"><g transform="translate(64,128)"><g class="sun"><circle r="44" fill="url(#sunglow)"/><circle r="12" fill="url(#sun)"/></g></g></g>`,
 
   sad: () => {
     const cloud = (x, y, s, t) =>
       `<g transform="translate(${x},${y}) scale(${s})"><g class="cloud" style="animation-duration:${t}s">
         <ellipse rx="34" ry="9" fill="#3e4563"/><circle cx="-14" cy="-6" r="11" fill="#444b6a"/><circle cx="6" cy="-9" r="14" fill="#4a5172"/><circle cx="22" cy="-3" r="9" fill="#444b6a"/>
       </g></g>`;
-    return `${horizon("#7d8fb3", 0.3)}<rect x="-20" y="-20" width="440" height="270" fill="#070a1c" opacity=".4"/>
+    return `${horizon("#7d8fb3", 0.3)}<rect x="-20" y="-160" width="440" height="410" fill="#070a1c" opacity=".4"/>
       ${cloud(70, 34, 1.3, 40)}${cloud(230, 22, 1.6, 55)}${cloud(350, 54, 1.1, 46)}${cloud(150, 72, 0.9, 60)}`;
   },
 
@@ -664,7 +860,7 @@ const SKY_MOODS = {
       });
     })}`,
 
-  drinker: () => `${horizon("#b0773a", 0.3)}<rect x="-20" y="-20" width="440" height="270" fill="#0a0610" opacity=".32"/>`,
+  drinker: () => `${horizon("#b0773a", 0.3)}<rect x="-20" y="-160" width="440" height="410" fill="#0a0610" opacity=".32"/>`,
 };
 
 // One drifting particle: it fades in, wanders through (x1, y1) to (x2, y2), fades out, and loops.
@@ -787,10 +983,13 @@ function planet(name) {
     <circle class="atmo" cx="${cx}" cy="${cy}" r="${r + 20}" fill="url(#atmo)"/>
     <circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#ground)"/>
     <circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#mottle)" style="mix-blend-mode:multiply" opacity=".55"/>
-    <g clip-path="url(#pclip)"><g>${turn}${patches}</g><circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#shade)"/></g>
-    <circle cx="${cx}" cy="${cy}" r="${r - 0.6}" fill="none" stroke="${p.light}" stroke-opacity=".6" stroke-width="1.2"/>
-    ${p.decor()}`;
+    <g clip-path="url(#pclip)"><g class="turn-world"><g>${turn}${patches}</g></g><circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#shade)"/></g>
+    <circle cx="${cx}" cy="${cy}" r="${r - 0.6}" fill="none" stroke="${p.light}" stroke-opacity=".6" stroke-width="1.2"/>`;
 }
+
+// The scenery goes all the way round the planet: the same kind of things again, a third of the way each time.
+const scenery = (name) =>
+  [0, 120, 240].map((deg) => `<g transform="rotate(${deg} ${PLANET.cx} ${PLANET.cy})">${PLANETS[name].decor()}</g>`).join("");
 
 // Places something on the ground at x: the group's origin is the spot where it touches the planet.
 // Scenery leans with the curve of the planet, standing out from its centre, and sits a little
@@ -975,15 +1174,33 @@ function person({ robe, shade, face = "smile", tilt = 0, pose = "down", hands = 
     ${front}`;
 }
 
-// Wraps a figure: a soft shadow on the ground, then the figure, gently breathing.
-const figure = (x, inner, scale = 1) =>
-  at(x, `<ellipse cy="1" rx="${18 * scale}" ry="3" fill="#000" opacity=".22"/><g class="bob">${inner}</g>`, scale === 1 ? "" : ` scale(${scale})`, true);
+// How far each figure reaches either side of its middle, where it meets the ground.
+const FOOTING = { king: 27, rose: 10, dome: 29, fox: 17, wanderer: 19 };
+const footing = (name, options) => (name === "rose" && options?.dome !== false ? FOOTING.dome : FOOTING[name] || 17);
+
+// The planet curves away under anyone standing on it, so they stand a little nearer to us than its edge:
+// far enough down that both of their feet are on the ground.
+const standY = (x, w) => Math.max(groundY(x - w), groundY(x + w)) + 0.5;
+
+// The soft shadow where a figure meets the ground. It lies along the slope and falls a little to the
+// right, away from the sun. It's drawn apart from the figure, so it stays put when they bounce.
+function shadow(name, x, options) {
+  const w = footing(name, options);
+  const oval = (dx, rx) =>
+    `<ellipse cx="${dx + 3}" cy=".8" rx="${rx}" ry="${Math.min(5, rx * 0.22).toFixed(1)}" fill="url(#contact)" transform="rotate(${(slope(x + dx) * 0.8).toFixed(1)} ${dx} 0)"/>`;
+  return `<g pointer-events="none" transform="translate(${x},${standY(x, w).toFixed(1)})">${oval(0, w * 1.2)}${name === "drinker" ? oval(-34, 19) : ""}</g>`;
+}
+
+// Wraps a figure: standing on the ground, gently breathing.
+const figure = (name, x, inner, scale = 1) =>
+  `<g transform="translate(${x},${standY(x, footing(name)).toFixed(1)})${scale === 1 ? "" : ` scale(${scale})`}"><g class="bob">${inner}</g></g>`;
 
 const FIGURES = {
   // the traveler: tousled golden hair, a long blue coat with a belt and a little star pin,
   // and a red scarf with two tails in the wind. Their face changes with the story.
   traveler: (x, { face = "calm" } = {}) =>
     figure(
+      "traveler",
       x,
       person({
         robe: "#4f7fbf",
@@ -1006,6 +1223,7 @@ const FIGURES = {
 
   wanderer: (x) =>
     figure(
+      "wanderer",
       x,
       person({
         robe: "#8a6a4f",
@@ -1021,6 +1239,7 @@ const FIGURES = {
 
   king: (x) =>
     figure(
+      "king",
       x,
       person({
         robe: "#6b3fa0",
@@ -1044,6 +1263,7 @@ const FIGURES = {
 
   sad: (x) =>
     figure(
+      "sad",
       x,
       person({
         robe: "#6c7a96",
@@ -1060,6 +1280,7 @@ const FIGURES = {
 
   busy: (x) =>
     figure(
+      "busy",
       x,
       person({
         robe: "#4a4f57",
@@ -1076,6 +1297,7 @@ const FIGURES = {
 
   rider: (x) =>
     figure(
+      "rider",
       x,
       person({
         robe: "#7a5a3a",
@@ -1089,13 +1311,14 @@ const FIGURES = {
                <circle cx="-4" cy="-58" r="3.1" fill="#9fd3e6" stroke="#333" stroke-width="1.2"/><circle cx="4" cy="-58" r="3.1" fill="#9fd3e6" stroke="#333" stroke-width="1.2"/>
                <path d="M-1 -58 h2" stroke="#333" stroke-width="1.2"/>`,
         // a torn-off wing and a propeller blade in the sand beside him
-        behind: `<g transform="translate(24,-3) rotate(-12)"><path d="M0 0 L44 -4 L46 4 L2 8Z" fill="#c0392b"/><path d="M2 8 L46 4 L45 6 L3 10Z" fill="#8e2a1f"/></g>
+        behind: `<g transform="translate(22,-3) rotate(17)"><path d="M0 0 L44 -4 L46 4 L2 8Z" fill="#c0392b"/><path d="M2 8 L46 4 L45 6 L3 10Z" fill="#8e2a1f"/></g>
                  <path d="M-40 1 L-34 -18 L-31 -17 L-36 1Z" fill="#b8b8b8"/>`,
       }),
     ),
 
   vain: (x) =>
     figure(
+      "vain",
       x,
       person({
         robe: "#2a9d8f",
@@ -1111,6 +1334,7 @@ const FIGURES = {
 
   drinker: (x) =>
     figure(
+      "drinker",
       x,
       person({
         robe: "#8e3b46",
@@ -1133,6 +1357,7 @@ const FIGURES = {
 
   fox: (x) =>
     figure(
+      "fox",
       x,
       `<path class="tail" d="M9 -3 Q31 -5 31 -23 Q25 -12 11 -12Z" fill="#e07b39"/>
        <path d="M27 -16 Q31 -18 31 -23 Q28 -17 24 -15Z" fill="#fff4e6"/>
@@ -1150,7 +1375,7 @@ const FIGURES = {
     ),
 
   rose: (x, { dome = true, petals = 5, falling = false } = {}) => {
-    // five petals, removed front-first when one falls; the bud in the middle stays
+    // five petals, removed front-first as they fall; the bud in the middle is the last
     const PETALS = [
       "M0 -50 Q-13 -51.5 -10.5 -62 Q-5 -66.5 0 -60Z",
       "M0 -50 Q13 -51.5 10.5 -62 Q5 -66.5 0 -60Z",
@@ -1159,59 +1384,73 @@ const FIGURES = {
       "M-5.5 -54 Q-6 -60 0 -61.5 Q6 -60 5.5 -54 Q3 -48 0 -47.5 Q-3 -48 -5.5 -54Z",
     ];
     const drawOrder = [0, 1, 4, 2, 3]; // back petals, then the bud, then the front petals
-    const fallOrder = [3, 2, 1, 0]; // which petal falls first, second…
+    const fallOrder = [3, 2, 1, 0, 4]; // which petal falls first, second… and the bud last
     const gone = fallOrder.slice(0, Math.max(0, 5 - petals));
     const head = drawOrder
       .filter((i) => !gone.includes(i)).map((i) => `<path d="${PETALS[i]}" fill="url(#petal)" stroke="#8e2f3c" stroke-width=".5"/>`).join("");
     // the newest fallen petal can drift down from the flower as the scene opens
-    const fallen = petals < 5 ? `<path${falling ? ` class="petal-fall"` : ""} d="M14 -1 Q19 -6 24 -2 Q19 1 14 -1Z" fill="url(#petal)"/>` : "";
+    const fallen = [[0, 0], [-35, 0.5], [-10, 1.5], [-26, 2], [-3, 3]] // where each one lands, from the first
+      .slice(0, 5 - petals)
+      .map(([x, y], i, all) => `<g transform="translate(${x},${y})"><path${falling && i === all.length - 1 ? ` class="petal-fall"` : ""} d="M14 -1 Q19 -6 24 -2 Q19 1 14 -1Z" fill="url(#petal)"/></g>`)
+      .join("");
     const glass = dome
       ? `<path d="M-27 1 V-54 A27 27 0 0 1 27 -54 V1Z" fill="url(#glass)" stroke="#e8f4ff" stroke-opacity=".6" stroke-width="1.2"/>
          <path d="M-19 -50 Q-19 -70 -7 -76" stroke="#fff" stroke-opacity=".6" stroke-width="2.2" fill="none" stroke-linecap="round"/>
          <circle cy="-84" r="2.6" fill="#e8f4ff" opacity=".75"/><ellipse cy="1" rx="28" ry="2.4" fill="#e8f4ff" opacity=".35"/>`
       : "";
-    return at(
-      x,
-      `<ellipse cy="1" rx="14" ry="2.6" fill="#000" opacity=".22"/>
+    return `<g transform="translate(${x},${standY(x, footing("rose", { dome })).toFixed(1)})">
        <g class="sway">
          <path d="M0 1 C -3 -17 3 -31 0 -47" stroke="#3f8a4a" stroke-width="2.6" fill="none"/>
-         <path d="M-1 -13 l-3.5 -1.6 l3.4 -.7Z M1 -25 l3.5 -1.6 l-3.4 -.7Z M-.6 -36 l-3 -1.4 l3 -.6Z" fill="#2f6b37"/>
+         <path d="M-1 -10 l-5 -2.6 l4.6 -1.6Z M-.4 -16 l5.4 -2.6 l-5 -1.6Z M.2 -36 l-5.4 -2.6 l5.2 -1.6Z" fill="#2f6b37"/>
          <path d="M0 -20 Q-15 -28 -18 -15 Q-8 -13 0 -20Z" fill="url(#leaf)"/><path d="M0 -20 Q-9 -19 -15 -17" stroke="#2f6b37" stroke-width=".6" fill="none"/>
          <path d="M0 -31 Q15 -39 18 -26 Q8 -24 0 -31Z" fill="url(#leaf)"/><path d="M0 -31 Q9 -30 15 -28" stroke="#2f6b37" stroke-width=".6" fill="none"/>
          <path d="M-4 -46 Q0 -50 4 -46 Q0 -44 -4 -46Z" fill="#3f8a4a"/>
          ${head}
-         <path d="M-1.5 -55 Q1.5 -57.5 2 -54 Q.5 -52 -1 -53" stroke="#8e2f3c" stroke-width=".7" fill="none"/>
-       </g>${fallen}${glass}`,
-      "",
-      true,
-    );
+         ${petals > 0 ? `<path d="M-1.5 -55 Q1.5 -57.5 2 -54 Q.5 -52 -1 -53" stroke="#8e2f3c" stroke-width=".7" fill="none"/>` : ""}
+       </g>${fallen}${glass}</g>`;
   },
 };
 
 // figures: a list of [figure name, x, options]
 // The mood is the place, except when the sad one visits: then it rains, and the music turns.
+let sceneNumber = 0;
 function draw(place, figures) {
+  sceneNumber += 1;
+  activeConv = null; // meet() starts the next one
+  window.PictureChat?.close();
   const mood = figures.some(([name]) => name === "sad") ? "sad" : place;
   if (!stage.querySelector("#world")) {
     // three layers that shift at different depths as the pointer moves (parallax), then effects
     // from tapping, and over everything a soft vignette and film grain, so it feels printed on paper
     stage.innerHTML = `${DEFS}<g id="par-sky">${SKY}</g><g id="par-mood"><g id="sky-mood"></g></g><g id="par-world"><g id="world"></g></g>
       <g id="fx" pointer-events="none"></g>
-      <g pointer-events="none"><rect width="400" height="230" fill="url(#vignette)"/>
-      <rect width="400" height="230" fill="url(#grain)" style="mix-blend-mode:overlay" opacity=".55"/></g>`;
+      <g pointer-events="none"><rect y="-140" width="400" height="370" fill="url(#vignette)"/>
+      <rect y="-140" width="400" height="370" fill="url(#grain)" style="mix-blend-mode:overlay" opacity=".55"/></g>`;
     showTapHint();
   }
   if (stage.dataset.mood !== mood) {
     stage.dataset.mood = mood;
     stage.querySelector("#sky-mood").innerHTML = `<g class="fade-in">${SKY_MOODS[mood]()}</g>`;
   }
-  const body = figures
-    .map(([name, x, options = {}]) => {
-      if (name === "traveler" && !options.face) options = { ...options, face: TRAVELER_FACE[place] || "calm" };
-      return poke(name, FIGURES[name](x, options));
-    })
-    .join("");
-  stage.querySelector("#world").innerHTML = `<g class="scene">${planet(place)}${body}<g pointer-events="none">${AMBIENT[mood]()}</g></g>`;
+  lookAround.reset();
+  let body = ""; // everyone who turns with the planet
+  let walker = ""; // the player as the traveler: they stay in view and the planet turns under their feet
+  for (let [name, x, options = {}] of figures) {
+    if (name === "traveler" && !options.face) options = { ...options, face: TRAVELER_FACE[place] || "calm" };
+    const markup = shadow(name, x, options) + poke(name, FIGURES[name](x, options));
+    if (name === "traveler" && S.chosen && S.role === "traveler") walker = `<g class="walker">${markup}</g>`;
+    else body += markup;
+  }
+  // the moth belongs to the drinker's lamp, so it turns too; rain and fireflies are in the air everywhere
+  stage.querySelector("#world").innerHTML = `<g class="scene">${planet(place)}<g class="turn-world">${scenery(place)}${body}</g>${walker}
+    <g pointer-events="none"${mood === "drinker" ? ' class="turn-world"' : ""}>${AMBIENT[mood]()}</g></g>`;
+  // the people in the picture work with the keyboard too
+  for (const [name] of figures) {
+    const person = stage.querySelector(`.poke[data-poke="${name}"]`);
+    person.setAttribute("tabindex", "0");
+    person.setAttribute("role", "button");
+    person.setAttribute("aria-label", S.chosen && name === S.role ? "You: say or think something" : `Talk with ${CHARS[name].name}`);
+  }
   window.Sound?.setMood(mood);
   window.Backdrop?.setMood(mood);
 }
@@ -1228,6 +1467,12 @@ const FEELINGS = {
   traveler: "✦", wanderer: "~", king: "!", sad: "…", busy: "✧", fox: "♪", rider: "!?", vain: "♡", drinker: "z", rose: "♥",
 };
 
+// On a wide screen the picture is the left-hand page of the book, so it's taller, with more sky.
+const book = matchMedia("(min-width: 900px)");
+const shapePicture = () => stage.setAttribute("viewBox", book.matches ? "0 -140 400 370" : "0 0 400 230");
+book.addEventListener("change", shapePicture);
+shapePicture();
+
 function stagePoint(event) {
   const pt = stage.createSVGPoint();
   pt.x = event.clientX;
@@ -1243,6 +1488,14 @@ function fx(markup, ms = 1600) {
   g.innerHTML = markup;
   layer.append(g);
   setTimeout(() => g.remove(), ms);
+}
+
+// Where something is in the picture now, however far the planet has turned.
+function boxInPicture(target) {
+  const r = target.querySelector(".pokebody").getBoundingClientRect();
+  const a = stagePoint({ clientX: r.left, clientY: r.top });
+  const b = stagePoint({ clientX: r.right, clientY: r.bottom });
+  return { x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y };
 }
 
 function bounce(target) {
@@ -1273,21 +1526,26 @@ function sparkBurst(x, y, color = "#fff8dc", count = 8) {
 function pokeFigure(kind, sound = true) {
   const target = stage.querySelector(`.poke[data-poke="${kind}"]`);
   if (!target) return;
-  const box = target.querySelector(".pokebody").getBBox();
+  const box = boxInPicture(target);
   bounce(target);
   if (FEELINGS[kind]) floatGlyph(box.x + box.width / 2, box.y - 2, FEELINGS[kind]);
-  if (sound) window.Sound?.cue("poke", { kind, height: 1 - (box.y + box.height / 2) / 230 });
+  if (sound) window.Sound?.cue("poke", { kind, height: Math.min(1, 1 - (box.y + box.height / 2) / 230) });
 }
 
 stage.addEventListener("click", (event) => {
   const p = stagePoint(event);
-  const height = 1 - p.y / 230;
+  const height = Math.min(1, 1 - p.y / 230);
   const target = event.target.closest(".poke");
   if (target) {
     const kind = target.dataset.poke;
-    if (FEELINGS[kind]) return pokeFigure(kind);
+    if (pickInPicture(target)) return;
+    if (FEELINGS[kind]) {
+      pokeFigure(kind);
+      window.PictureChat?.open(kind);
+      return;
+    }
     bounce(target);
-    const box = target.querySelector(".pokebody").getBBox();
+    const box = boxInPicture(target);
     const top = { x: box.x + box.width / 2, y: box.y };
     if (kind === "volcano") {
       fx(many(4, (i) => `<circle class="puff" style="animation-delay:${i * 0.12}s" cx="${(top.x + R(-3, 3)).toFixed(1)}" cy="${top.y.toFixed(1)}" r="${R(3, 5).toFixed(1)}" fill="#d8d0e4"/>`), 2200);
@@ -1314,6 +1572,127 @@ stage.addEventListener("click", (event) => {
     window.Sound?.cue("poke", { kind: "sky", height });
   }
 });
+
+stage.addEventListener("keydown", (event) => {
+  const person = event.target.closest('.poke[role="button"]');
+  if (!person || (event.key !== "Enter" && event.key !== " ")) return;
+  event.preventDefault();
+  if (pickInPicture(person)) return;
+  pokeFigure(person.dataset.poke);
+  window.PictureChat?.open(person.dataset.poke);
+});
+
+// ---------------------------------------------------------------------------
+// Looking around: drag the picture sideways, or use the ‹ › buttons (click, or hold), to go round the
+// planet. The ground turns at full speed, the sky more slowly, and both go all the way round.
+// ---------------------------------------------------------------------------
+const lookAround = (() => {
+  const SKY_SPEED = 0.6;
+  let aim = 0; // where we're turning to, in degrees
+  let now = 0;
+  let skyBase = 0; // the sky keeps its place from scene to scene, so it never jumps
+  let running = false;
+
+  function show() {
+    const set = (selector, deg) =>
+      stage.querySelectorAll(selector).forEach((el) => el.setAttribute("transform", `rotate(${deg.toFixed(2)} ${PLANET.cx} ${PLANET.cy})`));
+    set(".turn-world", now);
+    set(".turn-float", now * SKY_SPEED);
+    set(".turn-sky", skyBase + now * SKY_SPEED);
+  }
+  function step() {
+    now += (aim - now) * 0.14;
+    const moving = Math.abs(aim - now) > 0.05;
+    if (!moving) now = aim;
+    show();
+    stage.querySelector(".walker")?.classList.toggle("walking", moving && Math.abs(aim - now) > 0.6);
+    running = moving;
+    if (moving) requestAnimationFrame(step);
+  }
+  function turn(deg) {
+    aim += deg;
+    if (REDUCED) {
+      now = aim;
+      show();
+    } else if (!running) {
+      running = true;
+      requestAnimationFrame(step);
+    }
+  }
+  // a new scene starts facing the people in it
+  function reset() {
+    skyBase += now * SKY_SPEED;
+    aim = now = 0;
+    show();
+  }
+
+  // dragging: the ground follows the finger, and carries on a little when it's let go
+  let drag = null;
+  let dragged = false;
+  stage.addEventListener("pointerdown", (event) => {
+    if (event.button) return;
+    drag = { id: event.pointerId, start: event.clientX, x: event.clientX, speed: 0, on: false };
+    dragged = false;
+  });
+  stage.addEventListener("pointermove", (event) => {
+    if (!drag || event.pointerId !== drag.id) return;
+    if (!drag.on) {
+      if (Math.abs(event.clientX - drag.start) < 7) return; // a tap that wobbled, not a drag
+      drag.on = dragged = true;
+      drag.x = event.clientX;
+      stage.setPointerCapture(drag.id);
+      stage.classList.add("dragging");
+    }
+    const dx = ((event.clientX - drag.x) * 400) / stage.getBoundingClientRect().width;
+    drag.x = event.clientX;
+    const deg = (dx / PLANET.r) * (180 / Math.PI);
+    drag.speed = drag.speed * 0.6 + deg * 0.4;
+    turn(deg);
+  });
+  const drop = () => {
+    if (drag?.on) turn(Math.max(-30, Math.min(30, drag.speed * 6)));
+    drag = null;
+    stage.classList.remove("dragging");
+  };
+  stage.addEventListener("pointerup", drop);
+  stage.addEventListener("pointercancel", drop);
+  // letting go of a drag isn't a tap on whatever is underneath
+  stage.addEventListener(
+    "click",
+    (event) => {
+      if (!dragged) return;
+      dragged = false;
+      event.stopImmediatePropagation();
+    },
+    true,
+  );
+
+  // the buttons: a click is one step, and holding one down keeps going
+  for (const [id, way] of [["#look-left", 1], ["#look-right", -1]]) {
+    const button = $(id);
+    let holding = 0;
+    let held = false;
+    const stop = () => {
+      clearInterval(holding);
+      clearTimeout(holding);
+    };
+    button.addEventListener("pointerdown", () => {
+      held = false;
+      stop();
+      holding = setTimeout(() => {
+        held = true;
+        holding = setInterval(() => turn(way * 1.4), 16);
+      }, 300);
+    });
+    for (const end of ["pointerup", "pointerleave", "pointercancel", "blur"]) button.addEventListener(end, stop);
+    button.addEventListener("click", () => {
+      if (!held) turn(way * 24);
+      held = false;
+    });
+  }
+
+  return { turn, reset, angle: () => now };
+})();
 
 // Parallax: the sky drifts most, the planet a little the other way.
 (() => {
@@ -1345,7 +1724,7 @@ stage.addEventListener("click", (event) => {
 
 // The first time, a quiet hint that the picture can be touched.
 function showTapHint() {
-  fx(`<text class="hint" x="200" y="20" text-anchor="middle">Tap the stars, the planet, and anyone on it</text>`, 7000);
+  fx(`<text class="hint" x="200" y="${book.matches ? -118 : 20}" text-anchor="middle">Drag to look around. Tap anyone to talk.</text>`, 7000);
 }
 
 const drawRose = (visitor, falling = false) =>
@@ -1357,6 +1736,8 @@ const drawRose = (visitor, falling = false) =>
 async function start() {
   window.Voice?.stop();
   resetState();
+  window.PictureChat?.reset();
+  follow = true;
   logEl.replaceChildren();
   supportEl.hidden = true;
   draw("rose", [["rose", 160, { dome: false }], ["traveler", 245]]);
@@ -1364,8 +1745,6 @@ async function start() {
   await narrate(
     "Somewhere above the clouds there are planets so small you could walk all the way around one before your tea went cold.",
   );
-  await choose([{ label: "Begin", value: "begin" }]);
-
   // Where what the player types goes: honest about it before they type anything.
   const info = window.CHAT_INFO;
   if (info && !info.local) {
@@ -1373,6 +1752,13 @@ async function start() {
   } else if (info) {
     addLine("narration care", `(The characters' replies are written by an AI running on this computer, with ${info.way}. What you type stays here.)`);
   }
+
+  await choose([{ label: "Begin", value: "begin" }]);
+
+  await narrate(
+    "May the game count how you play, for this project? It counts how much you listen, skip and answer. Only numbers, never your words, and they stay in this browser.",
+  );
+  S.play.agreed = (await choose([{ label: "Yes, count", value: "yes" }, { label: "No, thank you", value: "no" }])) === "yes";
 
   // Saving is only offered when the records server is running (server/server.js).
   S.saving = false;
@@ -1387,31 +1773,36 @@ async function start() {
       ])) === "yes";
   }
 
-  await narrate("Before the story starts: what would you like to be called?");
-  const called = await choose([
-    { label: "Little prince", value: "little prince" },
-    { label: "Little princess", value: "little princess" },
-    { label: "Little traveler", value: "little traveler" },
-    { label: "Something else…", value: "other" },
-  ]);
-  if (called === "other") {
-    const { text } = await ask({ placeholder: "Your name, or what you'd like to be called", buttons: [{ label: "That's me", value: "ok", needsText: true }] });
-    S.name = text.slice(0, 40);
-    S.calledThe = S.name;
-  } else {
-    S.name = called;
-    S.calledThe = `the ${called}`;
-  }
-
+  // step 1: whose eyes to see the story through
   await narrate(
-    `Hello, ${S.name}.`,
-    "On one of those planets there was a rose. And there was a traveler who loved her, and left.",
-    "You can be the rose, or the traveler. You decide.",
+    "On one of those planets, the little prince took care of a rose. The rose was pleased, but she felt stuck.",
+    "Who will you be? Click the rose or the little traveler in the picture.",
   );
-  S.path = await choose([
+  S.path = await chooseInPicture([
     { label: "Be the rose", value: "rose" },
     { label: "Be the traveler", value: "traveler" },
   ]);
+  S.role = S.path;
+  S.chosen = true;
+
+  await narrate("And what would you like to be called?");
+  // the rose can simply be the rose, or have a name of its own
+  const names =
+    S.path === "rose"
+      ? ["The rose", "Briar", "Rosalind", "Ember"].map((name) => ({ label: name, value: name === "The rose" ? "rose" : name }))
+      : ["little prince", "little princess", "little traveler"].map((name) => ({ label: capitalize(name), value: name }));
+  const called = await choose([...names, { label: "Something else…", value: "other" }]);
+  if (called === "other") {
+    const { text } = await ask({ placeholder: "Your name, or what you'd like to be called", buttons: [{ label: "That's me", value: "name", needsText: true }] });
+    S.name = text.slice(0, 40);
+    keep("You chose", `to be called ${S.name}`);
+    S.calledThe = S.name;
+  } else {
+    S.name = called;
+    S.calledThe = called === "rose" || S.path === "traveler" ? `the ${called}` : called;
+  }
+
+  await narrate(`Hello, ${S.name}.`);
 
   if (S.path === "rose") {
     await rosePath();
@@ -1431,20 +1822,65 @@ async function rosePath() {
   drawRose();
   if (S.hasTraveled) {
     await narrate(
-      "Your roots are new, but your memories aren't: a fox in the long grass, a desert of plane parts, a throne, a mirror, a table of bottles.",
+      `Your roots are new, but your memories aren't: ${S.visited.map((id) => TRIPS[id].memory).join(", ")}.`,
       "Visitors begin to arrive.",
     );
   } else {
     await narrate(
       `You are a rose, and they call you ${S.calledThe}. You grow under a glass dome on a planet with three small volcanoes and a sunset every few minutes.`,
-      "Someone used to water you every morning. Now visitors come instead.",
+      "Every morning you're watered, and your glass is polished. You're pleased. You also feel stuck: roses can't go anywhere.",
+      "Then, one day, visitors begin to come.",
     );
   }
 
-  await visitWanderer();
-  await visitKing();
-  await visitSad();
-  await visitBusy();
+  // each visit says whether the rose went away with that visitor, which ends the visits
+  for (const visit of [visitWanderer, visitKing, visitSad, visitBusy]) {
+    if (await visit()) return;
+  }
+}
+
+// The rose can ask to be taken along. Not by the sad one: where he's going isn't somewhere to follow.
+const TAKEN = {
+  wanderer: {
+    answer: "Me? Look after you? ...I've never looked after anything. Yes. Yes, come with me.",
+    story: [
+      "The traveler digs you up with both hands, very slowly, and the pack isn't empty anymore.",
+      "They forget to water you on Tuesdays. They sing to you on Wednesdays, to make up for it. Nobody polishes your leaves, and you see forty-one planets.",
+    ],
+  },
+  king: {
+    answer: "Naturally. Everyone wishes to belong to us. You shall be the royal rose.",
+    story: [
+      "The king sets you on the arm of his throne, and drags you both away. On the road, a petal falls where he held you.",
+      "You're admired every day. You have a title. His hand never lets go of the pot, and you notice that being carried everywhere is also a way of being stuck.",
+    ],
+  },
+  busy: {
+    answer: "Come along? With me? Well... there's room in the camera bag! Great idea. Great shot, too.",
+    story: [
+      "The busy man carries you in his camera bag, with your head sticking out.",
+      "You see nine planets in four days, all of them quickly. On the fifth day you lose one of your leaves in the rush, and he puts down the camera to look for it. It's the first time he has missed a departure.",
+    ],
+  },
+};
+
+async function offerToGo(conv) {
+  await narrate("They're getting ready to leave. You could stay, or ask to be taken along.");
+  const answer = await choose([
+    { label: "Stay here", value: "stay" },
+    { label: "Ask to be taken along", value: "go" },
+  ]);
+  if (answer === "stay") return false;
+
+  const { answer: written, story } = TAKEN[conv.id];
+  playerSays(conv, "Will you take me with you?", { scripted: true });
+  conv.history.push({ role: "user", content: "[The visitor says yes, in their own way, and will take the rose along.]" });
+  await talk(conv, written);
+  S.takenBy = conv.id;
+  if (conv.id === "king") S.petals -= 1; // the petal he touched falls on the way
+  draw("rose", [["rose", 165, { dome: false, petals: S.petals }], [conv.id, 235]]);
+  await narrate(...story);
+  return true;
 }
 
 async function visitWanderer() {
@@ -1462,6 +1898,8 @@ async function visitWanderer() {
       "I should go. Travelers always should. But I'll remember how you looked under the glass.",
     ],
   });
+  if (await offerToGo(conv)) return true;
+
   // how they leave depends on how they felt at the end (the model's last MOOD)
   const feeling = leftFeeling("wanderer");
   await narrate(
@@ -1471,12 +1909,14 @@ async function visitWanderer() {
         ? "The traveler shoulders the pack and goes, humming. You notice how light it is, and that they don't seem to mind."
         : "The traveler shoulders the pack and goes. You notice how light it is.",
   );
+  drawRose();
+  await goodbye(conv);
 }
 
 async function visitKing() {
   drawRose("king");
   await narrate("A man arrives with a crown sunk deep into his head. He has dragged his throne all the way here; he won't let go of it, even to travel.");
-  if (S.hasTraveled) await narrate("You know him. The last time you saw him, he ordered you to stay and be a king. He still hasn't let go of that throne.");
+  if (S.visited.includes("king")) await narrate("You know him. The last time you saw him, he ordered you to stay and be a king. He still hasn't let go of that throne.");
   const conv = meet("king", "The self-proclaimed king arrives at the rose's planet, dragging his throne.");
   await speak(conv, "king:1");
   await speak(conv, "king:2");
@@ -1498,7 +1938,10 @@ async function visitKing() {
       "We have held a great many beautiful things. None of them ever complained. Not out loud.",
     ],
   });
+  if (await offerToGo(conv)) return true;
   await narrate("The king drags his throne away, humming.");
+  drawRose();
+  await goodbye(conv);
 }
 
 async function visitSad() {
@@ -1536,7 +1979,7 @@ async function visitSad() {
     "If thoughts like his are close to you, you don't have to carry them alone. In Canada, call or text 9-8-8, any time. Elsewhere, findahelpline.com lists a line near you.",
   );
   await narrate("You wonder…");
-  await wonderAlone("The Sad One", "sad");
+  await goodbye(conv, await wonderAlone("The Sad One", "sad"));
 }
 
 async function visitBusy() {
@@ -1560,12 +2003,14 @@ async function visitBusy() {
           "Look at the time! Four more planets before Tuesday. Thank you. Really.",
         ],
   });
+  if (await offerToGo(conv)) return true;
   drawRose();
   await narrate(
     leftFeeling("busy") === "lighter"
       ? "He checks his watch. Then, for once, he lowers the camera and watches one whole sunset before he hurries off."
       : "He checks his watch and hurries off, still taking pictures.",
   );
+  await goodbye(conv);
 }
 
 // ---------------------------------------------------------------------------
@@ -1575,16 +2020,66 @@ async function travelerPath() {
   S.role = "traveler";
   draw("rose", [["rose", 160, { dome: true }], ["traveler", 245]]);
   await narrate(
-    `You are ${S.calledThe}. You live on a planet with a rose who is a little proud, a little difficult, and very dear.`,
+    `You are ${S.calledThe}. You live on a planet with a rose who is a little proud, a little difficult, and very dear. You take care of her. She's pleased, but you can tell she feels stuck.`,
     "One morning you decide to travel.",
     "Before you go, you notice the planets nearby are emptying too. A traveler in a worn coat is packing. A tired, quiet man is staring at the sky. A busy man is buying a sun hat and a camera. They'll all be leaving soon.",
   );
 
-  await meetFox();
-  await meetRider();
-  await meetKing();
-  await meetVain();
-  await meetDrinker();
+  // step 2: the player chooses each planet, in any order, until they've seen them all or want to rest
+  while (S.visited.length < Object.keys(TRIPS).length) {
+    const next = await choosePlanet();
+    if (next === "rest") break;
+    S.visited.push(next);
+    window.Sound?.cue("shimmer");
+    await TRIPS[next].meet();
+  }
+}
+
+// The planets the traveler can go to. x and y are where each one hangs in the sky (drawPlanets).
+// `memory` is what the rose remembers of it later.
+const TRIPS = {
+  fox: { name: "The fox's planet", icon: "🦊", x: 52, y: 92, memory: "a fox in the long grass", meet: meetFox },
+  rider: { name: "The plane rider's planet", icon: "✈️", x: 122, y: 46, memory: "a desert of plane parts", meet: meetRider },
+  king: { name: "The king's planet", icon: "👑", x: 200, y: 66, memory: "a throne", meet: meetKing },
+  vain: { name: "The planet of mirrors", icon: "🎩", x: 278, y: 46, memory: "a mirror", meet: meetVain },
+  drinker: { name: "The drinker's planet", icon: "🍾", x: 348, y: 92, memory: "a table of bottles", meet: meetDrinker },
+};
+
+// Small planets in the sky, for choosing where to go. Ones already visited are dim, with a tick.
+function drawPlanets() {
+  const small = Object.entries(TRIPS)
+    .map(([id, trip]) => {
+      const p = PLANETS[id];
+      const been = S.visited.includes(id);
+      const body = `<radialGradient id="small-${id}" cx=".35" cy=".25" r=".85"><stop offset="0" stop-color="${p.light}"/><stop offset=".5" stop-color="${p.base}"/><stop offset="1" stop-color="${p.dark}"/></radialGradient>
+        <circle cx="${trip.x}" cy="${trip.y}" r="26" fill="transparent"/>
+        <circle cx="${trip.x}" cy="${trip.y}" r="18" fill="url(#small-${id})"/>
+        <text x="${trip.x}" y="${trip.y + 5}" font-size="15" text-anchor="middle">${been ? "✓" : trip.icon}</text>`;
+      return been ? `<g opacity=".45" pointer-events="none">${body}</g>` : poke(id, body);
+    })
+    .join("");
+  stage.querySelector("#world .scene").insertAdjacentHTML("beforeend", `<g class="turn-float">${small}</g>`);
+  for (const [id, trip] of Object.entries(TRIPS)) {
+    const el = stage.querySelector(`.poke[data-poke="${id}"]`);
+    el?.setAttribute("tabindex", "0");
+    el?.setAttribute("role", "button");
+    el?.setAttribute("aria-label", `Travel to ${trip.name}`);
+  }
+}
+
+// Asks where to go next. The traveler stands at home at first, and after that on the planet just visited.
+async function choosePlanet() {
+  const last = S.visited.at(-1);
+  showMood(null);
+  if (last) draw(last, [["traveler", 200]]);
+  else draw("rose", [["rose", 160, { dome: true }], ["traveler", 245]]);
+  drawPlanets();
+  await narrate(last ? "Where to now? Click a planet to travel there." : "Where will you go first? Click a planet to travel there.");
+  const options = Object.entries(TRIPS)
+    .filter(([id]) => !S.visited.includes(id))
+    .map(([id, trip]) => ({ label: trip.name, value: id }));
+  if (last) options.push({ label: "Stop and rest", value: "rest" });
+  return chooseInPicture(options);
 }
 
 async function meetFox() {
@@ -1643,7 +2138,7 @@ async function meetRider() {
 async function meetKing() {
   draw("king", [["traveler", 145], ["king", 250]]);
   await narrate(
-    "The next planet is all throne. On it sits a king whose crown has sunk so deep into his head it looks grown there.",
+    "This planet is all throne. On it sits a king whose crown has sunk so deep into his head it looks grown there.",
     "His hands grip the arms of the throne so tightly his knuckles are white. His head must hurt. His hands must hurt.",
   );
   const conv = meet("king", "The traveler arrives at the king's planet. The king is gripping his throne.");
@@ -1726,7 +2221,7 @@ async function becomeTheRose() {
   setFace("traveler", "surprised");
   await narrate("One evening you stop to rest, and when you try to stand, you can't. Your feet have become roots. Your arms have become leaves.");
   setFace("traveler", "closed");
-  await narrate("Someone sets a glass dome over you, gently. After that, they come back every morning: they turn your soil, polish the glass, wipe each leaf.");
+  await narrate("Someone sets a glass dome over you, gently. After that, they come back every morning: they turn your soil, polish the glass, wipe each leaf. You're pleased. You also feel stuck.");
   S.hasTraveled = true;
   drawRose();
   window.Sound?.cue("shimmer");
@@ -1737,13 +2232,19 @@ async function becomeTheRose() {
 // The ending
 // ---------------------------------------------------------------------------
 async function ending() {
-  drawRose();
+  if (!S.takenBy) drawRose(); // otherwise the picture stays with the one who took you
   await narrate(
-    "The visitors stop coming for a while. Night falls over your little planet.",
-    S.hasTraveled
-      ? "You've been the one who leaves, and the one who is left. Maybe that's what the fox meant."
+    S.takenBy
+      ? "Far behind you there's a small planet with three volcanoes, and an empty glass dome, still polished."
+      : "The visitors stop coming for a while. Night falls over your little planet.",
+    S.takenBy
+      ? "You aren't stuck anymore. You wonder who is missing you, and whether it's the same thing as being free."
+      : S.hasTraveled
+      ? `You've been the one who leaves, and the one who is left.${S.visited.includes("fox") ? " Maybe that's what the fox meant." : ""}`
       : "You've never been anywhere. But the whole sky came to you, one visitor at a time.",
-    `You have ${S.petals} of your 5 petals.`,
+    S.petals > 0
+      ? `You have ${S.petals} of your 5 petals.`
+      : "You have no petals left. One was taken. The other four you lost by minding when somebody went. There's still a stem, three thorns and two leaves, and roots that know how to begin again.",
   );
 
   // How everyone felt when you left them: the score from the model's MOOD answers.
@@ -1774,8 +2275,56 @@ async function ending() {
     logEl.scrollTop = logEl.scrollHeight;
   }
 
+  savePlay(true);
+  const card = await lifePerspective();
+  keep("How you played", PlayData.inWords(S.play));
+  keep("Little Traveler", `You finished with ${S.petals} of your 5 petals.`);
+  await Keepsake.show([...S.story], S.name, logEl);
+  follow = false;
+  if (card) logEl.scrollTop = card.offsetTop - logEl.offsetTop - 12;
+  else logEl.scrollTop = logEl.scrollHeight;
+
   await choose([{ label: "Begin again", value: "again" }]);
   start();
+}
+
+// A playful picture of how the player sees things, from their own words and choices (perspective.js).
+// Returns the card, or undefined if there isn't one.
+async function lifePerspective() {
+  // only what's really theirs: not the lines the story says for them, nor names and settings
+  const setup = /^(Be the |Little (prince|princess|traveler)$|The rose$|Briar$|Rosalind$|Ember$|Something else|to be called |Yes, count|No, thank you|Save my answers|Don't save)/;
+  const mine = S.story
+    .filter(([n, who, text]) => /^You/.test(who) && !S.notMine.has(n) && !(who === "You chose" && setup.test(text)))
+    .map(([, who, text]) => [who, text]);
+  const written = mine.filter(([who]) => who !== "You chose");
+  // someone who may be in real distress gets the help note, not a label
+  if (written.some(([, text]) => DISTRESS.test(text))) return;
+  const finished = S.path === "rose" ? !S.takenBy : S.visited.length === Object.keys(TRIPS).length;
+  let result = null;
+  if (written.length < 3) {
+    await narrate("You kept most of your words to yourself, so your way of seeing stays a secret.");
+  } else {
+    if (typeof window.chat === "function" && aiState === "online") {
+      const waiting = addLine("narration typing", "Looking at the stars to see how you see things…");
+      try {
+        agentBusy = true;
+        result = Perspective.parse(await window.chat(Perspective.prompt(mine)), mine, finished);
+      } catch (error) {
+        console.warn("chat() failed:", error);
+      } finally {
+        agentBusy = false;
+        waiting.remove();
+      }
+    }
+    result ||= Perspective.count(mine, finished);
+    const { title, text } = Perspective.describe(result);
+    keep("Life perspective, just for fun", `${title}. ${text}`);
+    for (const reason of Perspective.reasons(result, mine)) keep("Life perspective, because", reason);
+  }
+  keep("How you travelled", Perspective.habits(S.play).map(({ name, percent, shown, label }) => `${name}: ${label} (${shown ?? `${percent}%`})`).join(". "));
+  const card = Perspective.card(result, mine, S.play, window.Voice?.isOn());
+  logEl.append(card);
+  return card;
 }
 
 // ---------------------------------------------------------------------------

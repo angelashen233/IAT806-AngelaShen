@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>The Bench and the Butterflies — Angela Shen</title>
+    <link rel="icon" type="image/png" href="../../../Image/Icon/favicon-32.png" />
+    <link rel="apple-touch-icon" href="../../../Image/Icon/favicon-180.png" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Covered+By+Your+Grace&family=Kalam:wght@400;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../../../style.css" />
+    <link rel="stylesheet" href="final2.css" />
+
+    <script src="https://cdn.jsdelivr.net/npm/p5@2.3.3/lib/p5.min.js"></script>
+    <script src="Garden.js"></script>
+    <script src="Landscape.js"></script>
+    <script src="Sitter.js"></script>
+    <script src="Butterfly.js"></script>
+    <script src="sketch.js"></script>
+  </head>
+  <body>
+    <!-- makes the handwriting look like a pen on rough paper -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <filter id="pen" x="-2%" y="-10%" width="104%" height="120%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="4" result="drift" />
+        <feDisplacementMap in="SourceGraphic" in2="drift" scale="3" result="shaky" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.55" numOctaves="2" seed="9" />
+        <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -7 0 0 0 5.3" result="flecks" />
+        <feComposite in="shaky" in2="flecks" operator="in" />
+      </filter>
+    </svg>
+
+    <!-- The trigger warning. It opens before anything else, and nothing about suicide is shown behind it. -->
+    <dialog id="warning" aria-labelledby="warning-title">
+      <h2 id="warning-title">Before you come in</h2>
+      <p>
+        <strong>Trigger warning:</strong> this project is about staying alive, and parts of it talk about
+        <strong>suicide</strong>. Those parts describe research in general terms. There are no methods, no images of
+        harm, and nobody's private words.
+      </p>
+      <p>
+        You can leave at any time. You can also skip the research and only see the view, the questions and the
+        butterflies.
+      </p>
+      <p class="help">
+        If you're having thoughts of suicide, you deserve support now. In Canada, <strong>call or text 9-8-8</strong>, any
+        time, day or night. In immediate danger, call <strong>9-1-1</strong>. Elsewhere:
+        <a href="https://findahelpline.com" target="_blank" rel="noopener">findahelpline.com</a>.
+      </p>
+      <div class="row">
+        <button type="button" id="enter-view">Only the view and the questions</button>
+        <button type="button" id="enter-all">Come in, with the research</button>
+        <a class="button" href="../index.html">Not today</a>
+      </div>
+    </dialog>
+
+    <header>
+      <a class="site-name" href="../../../index.html">Angela Shen</a>
+      <nav>
+        <a href="../../../index.html">Home</a>
+        <a href="../../../about.html">About</a>
+        <a href="../../index.html">Projects</a>
+      </nav>
+    </header>
+
+    <main>
+      <div class="full-bleed picture">
+        <div id="sketch-holder"></div>
+        <!-- what the person on the bench says -->
+        <p id="says" aria-live="polite"></p>
+
+        <form id="form">
+          <h1>The Bench and the Butterflies</h1>
+          <label for="life">Why do you choose to live the life you do?</label>
+          <textarea id="life" rows="1" maxlength="240"></textarea>
+          <label for="inspires">What inspires you?</label>
+          <textarea id="inspires" rows="1" maxlength="240"></textarea>
+          <button type="submit">Reply</button>
+          <button type="button" id="breathe">Breathe with them</button>
+          <p id="breathe-note" class="small" hidden>
+            Six slow breaths. Go at your own pace, or only watch. If it doesn't feel good, you can stop.
+          </p>
+          <p class="small">
+            Your reply becomes a butterfly. No names needed. The next person on this computer can read it.
+          </p>
+          <p id="thanks" class="small" aria-live="polite"></p>
+        </form>
+
+        <!-- opens when a butterfly is clicked -->
+        <section id="reading" role="status" hidden>
+          <div id="reading-life-box">
+            <h3>Why they choose the life they live</h3>
+            <p id="reading-life"></p>
+          </div>
+          <div id="reading-inspires-box">
+            <h3>What inspires them</h3>
+            <p id="reading-inspires"></p>
+          </div>
+          <button type="button" id="reading-close">Close</button>
+          <button type="button" id="reading-remove">Remove</button>
+        </section>
+      </div>
+
+      <!-- shown instead of saving, when an answer sounds like someone may be struggling -->
+      <section id="care" tabindex="-1" hidden>
+        <p>
+          <strong>Thank you for writing that. You don't have to carry it alone.</strong> In Canada, call or text
+          <strong>9-8-8</strong>, any time. If you're in danger right now, call <strong>9-1-1</strong>. Elsewhere,
+          <a href="https://findahelpline.com" target="_blank" rel="noopener">findahelpline.com</a> lists a line near you.
+        </p>
+        <p>Your words haven't been saved or shown to anyone. What would you like to do with them?</p>
+        <button type="button" id="care-private">Keep them private</button>
+        <button type="button" id="care-share">Share them as a butterfly</button>
+      </section>
+
+      <p id="count" aria-live="polite"></p>
+      <details>
+        <summary>Every butterfly</summary>
+        <div id="list" class="row"></div>
+        <div class="row">
+          <button type="button" id="save">Save what was shared</button>
+          <button type="button" id="clear">Let them all go</button>
+        </div>
+      </details>
+
+      <!-- the research, in general terms: hidden if someone chose to skip it -->
+      <section class="research">
+        <details>
+          <summary>Practise what you could say to a friend</summary>
+        <p>
+          A friend has gone quiet lately. There are three short moments. You can try every answer, and nothing bad
+          happens in this story. The friend's lines are written ahead of time. There's no AI here.
+        </p>
+        <article id="practice">
+          <p id="practice-step" class="small"></p>
+          <h3 id="practice-says" tabindex="-1"></h3>
+          <div id="practice-choices"></div>
+          <div id="practice-answer" aria-live="polite"></div>
+          <button type="button" id="practice-next" hidden></button>
+        </article>
+        <p class="small">
+          This is a small practice, not training. With someone real, you don't have to do it alone: 9-8-8 is also for
+          people who are worried about somebody else.
+        </p>
+
+        </details>
+
+        <details>
+          <summary>What research has noticed</summary>
+        <p>Each one holds something researchers have noticed about suicide, and something that can help.</p>
+        <div class="lights">
+          <button type="button" data-finding="feeling">Feeling and thinking</button>
+          <button type="button" data-finding="spill">One hurt</button>
+          <button type="button" data-finding="sound">Sounding fine</button>
+          <button type="button" data-finding="causes">More than one reason</button>
+        </div>
+        <article id="finding" hidden>
+          <h3 id="finding-title" tabindex="-1"></h3>
+          <p id="finding-text"></p>
+          <div id="finding-bars"></div>
+          <p class="small"><strong>How far to trust it:</strong> <span id="finding-limit"></span></p>
+          <p class="help"><strong>What can help:</strong> <span id="finding-help"></span></p>
+          <button type="button" id="finding-close">Close</button>
+        </article>
+
+        </details>
+
+        <details>
+          <summary>Where this comes from</summary>
+        <ul class="small">
+          <li>
+            Blair, A. P. D., Jeong, J., Lee, S., Ju, M., &amp; Lee, Y. (2026). Profiles of suicidal individuals:
+            behavioral, emotional, and cognitive characteristics. <cite>Health Psychology Report, 14</cite>(1), 71–77.
+            <a href="https://doi.org/10.5114/hpr/211858">doi.org/10.5114/hpr/211858</a> (CC BY-NC-SA 4.0). The three
+            averages in "Feeling and thinking" are from its results.
+          </li>
+          <li>
+            Lester, D. (2006). Understanding suicide through studies of diaries: the case of Cesare Pavese.
+            <cite>Archives of Suicide Research, 10</cite>(3), 295–302.
+            <a href="https://doi.org/10.1080/13811110600583750">doi.org/10.1080/13811110600583750</a>. From the abstract.
+          </li>
+          <li>
+            Lester, D. (2009). Learning about suicide from the diary of Cesare Pavese. <cite>Crisis, 30</cite>(4),
+            222–224. <a href="https://doi.org/10.1027/0227-5910.30.4.222">doi.org/10.1027/0227-5910.30.4.222</a>. From the
+            abstract.
+          </li>
+          <li>
+            Dazzi, T., Gribble, R., Wessely, S., &amp; Fear, N. T. (2014). Does asking about suicide and related
+            behaviours induce suicidal ideation? What is the evidence? <cite>Psychological Medicine, 44</cite>(16),
+            3361–3363. <a href="https://doi.org/10.1017/S0033291714001299">doi.org/10.1017/S0033291714001299</a>. From the
+            abstract.
+          </li>
+          <li>
+            #BeThe1To.
+            <a href="https://www.bethe1to.com/bethe1to-steps-evidence/">How the 5 steps can help someone who is suicidal</a>.
+            The practice is based on its advice to ask, listen, be there and help them connect.
+          </li>
+          <li>
+            9-8-8: Suicide Crisis Helpline.
+            <a href="https://988.ca/understanding-suicide/media-guidelines">Guidance for the media</a>. The wording here
+            tries to follow it.
+          </li>
+        </ul>
+        </details>
+      </section>
+
+      <p class="small">
+        The bold line is inspired by the artist Keith Haring (1958–1990). The figures are original drawings, and the view
+        isn't a real place.
+      </p>
+
+      <p class="help small">
+        You matter, and help is there. In Canada, call or text <strong>9-8-8</strong>, any time. Elsewhere:
+        <a href="https://findahelpline.com" target="_blank" rel="noopener">findahelpline.com</a>.
+      </p>
+    </main>
+
+    <footer>
+      <p><a href="../index.html">&larr; Back to IAT 806</a></p>
+    </footer>
+  </body>
+</html>

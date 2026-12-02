@@ -1,0 +1,132 @@
+/* Only for the final project. Everything else comes from the site's style.css. */
+
+[hidden] {
+  display: none !important;
+}
+
+.picture {
+  position: relative;
+}
+
+#sketch-holder {
+  border: 2px solid #1b1b1f;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+/* the note that opens when a balloon is clicked */
+#reading {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(26rem, calc(100% - 32px));
+  padding: 16px 18px;
+  background: #fffdf2;
+  border: 2px solid #1b1b1f;
+  border-radius: 10px;
+  box-shadow: 4px 5px 0 rgb(27 27 31 / 0.18);
+}
+
+#reading p {
+  margin: 0 0 12px;
+  font-family: "Patrick Hand", "Comic Sans MS", sans-serif;
+  font-size: 1.5rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+form {
+  margin: 1.5rem 0 1rem;
+}
+
+form label {
+  display: block;
+  font-family: "Patrick Hand", "Comic Sans MS", sans-serif;
+  font-size: 1.7rem;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+#reply {
+  flex: 1 1 16rem;
+  min-width: 0;
+  padding: 10px 4px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-bottom: 3px solid #1b1b1f; /* the blank to fill in */
+}
+
+main button {
+  padding: 9px 18px;
+  font: inherit;
+  font-size: 0.95rem;
+  color: #1b1b1f;
+  background: #fffdf2;
+  border: 2px solid #1b1b1f;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+main button:hover:not(:disabled),
+form button {
+  color: #fffdf2;
+  background: #1b1b1f;
+}
+
+main button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+#care {
+  margin: 1rem 0;
+  padding: 16px 18px;
+  background: #fff3cf;
+  border-radius: 10px;
+}
+
+#care p:first-child {
+  margin-top: 0;
+}
+
+.small {
+  font-size: 0.85rem;
+}
+
+#list li {
+  overflow-wrap: anywhere;
+}
+
+details {
+  margin: 0 0 1rem;
+}
+
+/* wide enough for the question to sit on the paper, beside the person */
+@media (min-width: 940px) {
+  .picture form {
+    position: absolute;
+    z-index: 1;
+    top: 38%;
+    left: 3%;
+    width: 33%;
+    margin: 0;
+    transform: translateY(-50%);
+  }
+}
+
+/* narrow: less space above the picture, so the form and the flight are both on screen */
+@media (max-width: 939px) {
+  .picture form {
+    margin: 0 0 1rem;
+  }
+  .tagline {
+    margin-bottom: 1rem;
+  }
+}

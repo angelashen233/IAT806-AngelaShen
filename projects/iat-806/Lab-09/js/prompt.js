@@ -14,14 +14,14 @@ window.Prompt = (() => {
   // The moods the model can choose from, with the emoji the page shows for each.
   const MOODS = { happy: "🙂", calm: "😌", curious: "🤔", surprised: "😮", worried: "😟", sad: "😢", angry: "😠" };
 
-  const PLACES = ["the fox's field", "the plane rider's desert", "the king's throne room", "the vain one's planet of mirrors", "the drinker's table"];
+  const PLACES = { fox: "the fox's field", rider: "the plane rider's desert", king: "the king's throne room", vain: "the vain one's planet of mirrors", drinker: "the drinker's table" };
 
   // The character files, fetched once when the page loads. This needs a web server
   // (Live Server or GitHub Pages): opened straight from the folder, the files can't be read.
   const files = {};
   const ready = (async () => {
     try {
-      const ids = ["world", "wanderer", "king", "sad", "busy", "fox", "rider", "vain", "drinker"];
+      const ids = ["world", "wanderer", "king", "sad", "busy", "fox", "rider", "vain", "drinker", "rose", "traveler"];
       await Promise.all(
         ids.map(async (id) => {
           const res = await fetch(`characters/${id}.md`);
@@ -39,7 +39,9 @@ window.Prompt = (() => {
   function facts(player) {
     const lines = [
       `The player wants to be called: ${player.name}.`,
-      player.role === "rose"
+      player.role === "visitor"
+        ? "The player is a visitor who has just arrived. They are neither the rose nor the traveler."
+        : player.role === "rose"
         ? "The player is the rose. You are visiting the rose's planet."
         : "The player is the traveler. They are visiting your planet.",
       "Don't guess the player's gender: call them by the name above, or \"you\".",
@@ -47,7 +49,7 @@ window.Prompt = (() => {
     if (player.role === "rose") {
       lines.push(
         player.hasTraveled
-          ? `The rose was a traveler before becoming the rose, and has been to ${PLACES.join(", ")}.`
+          ? `The rose was a traveler before becoming the rose, and has been to ${(player.visited || []).map((id) => PLACES[id]).join(", ")}, and nowhere else.`
           : "The rose has never travelled, and has only ever known this one planet.",
       );
     }
@@ -75,6 +77,8 @@ window.Prompt = (() => {
     fox: "a patient, gentle fox in long grass. You believe that letting someone matter to you can hurt, and is worth it",
     rider: "an angry pilot pulling your own plane apart because you are mad that you landed. You are gruff and speak in short sentences",
     vain: "an elegant man in a fine hat on a planet of mirrors. You keep asking if you look beautiful, and never believe the answer",
+    rose: "a proud, dramatic rose on a tiny planet, with three thorns. You complain about the draught when you really want company",
+    traveler: "a small, curious traveler with a red scarf, who loves a rose and is wondering whether to leave and see the world",
     drinker: "a kind, ashamed man sitting alone at a table. You wish you were different, and you want the visitor to have a better life than yours",
   };
 
@@ -154,5 +158,21 @@ window.Prompt = (() => {
     return { mood, line };
   }
 
-  return { MOODS, ready, build, parse, isRefusal };
+  // One yes-or-no question: is the player sad that this visitor has gone? (It decides if a petal falls.)
+  function buildGoodbye({ name, said, feeling }) {
+    return [
+      `In a gentle story, the player is a rose. ${name} came to visit and has just left.`,
+      said ? `During the visit the rose said: "${said}"` : "The rose said nothing during the visit.",
+      feeling ? `Now that ${name} has gone, the rose feels: "${feeling}"` : `The rose says nothing now that ${name} has gone.`,
+      `Do these words show that the rose is sad about ${name} leaving, misses them, or wanted them to stay? Being sad about something else is a NO. Being glad or relieved is a NO.`,
+      "Answer with only one word: YES or NO.",
+    ].join("\n\n");
+  }
+  // true, false, or null if the model didn't answer the question
+  function parseGoodbye(raw) {
+    const word = String(raw).replace(/<think>[\s\S]*?<\/think>/gi, "").trim().match(/^[\W_]*(yes|no)\b/i);
+    return word ? word[1].toLowerCase() === "yes" : null;
+  }
+
+  return { buildGoodbye, parseGoodbye, MOODS, ready, build, parse, isRefusal };
 })();

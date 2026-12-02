@@ -26,6 +26,8 @@ window.Voice = (() => {
     busy: { kind: "m", slot: 2, pitch: 1.15, rate: 1.2 },
     rider: { kind: "m", slot: 3, pitch: 0.95, rate: 1.08 },
     vain: { kind: "m", slot: 4, pitch: 1.3, rate: 1.02 },
+    rose: { kind: "f", slot: 3, pitch: 1.2, rate: 0.95 },
+    traveler: { kind: "f", slot: 4, pitch: 1.4, rate: 0.98 },
     drinker: { kind: "m", slot: 5, pitch: 0.8, rate: 0.82 },
   };
 
@@ -150,5 +152,5 @@ window.Voice = (() => {
     if (document.hidden) stop();
   });
 
-  return { say, stop, skip };
+  return { say, stop, skip, isOn: () => enabled };
 })();

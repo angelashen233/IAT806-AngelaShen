@@ -1,0 +1,399 @@
+// FINAL2: The Bench and the Butterflies
+// Someone is resting on a bench with a beautiful view. They're empty and tired. What you share becomes a
+// butterfly that lands on them and pours in a layer of sand. They talk with you, get their energy back,
+// and in the end they get up and walk off into the day. The butterflies stay for the next visitor to find.
+//
+// Landscape.js: the view. Sitter.js: the person. Butterfly.js: one answer. Garden.js: saves the answers.
+// moments (below): practising what to say. findings: the research, in general terms. The page's words about it are in index.html.
+
+let landscape;
+let sitter;
+let garden;
+let butterflies = [];
+let chosen = null; // the butterfly being read
+let hoverOn = null;
+let saying = ""; // what the person is saying
+
+// What they say, from empty to full: one line for each answer they've been given.
+let lines = [
+  "Hi. I'm only resting. I feel a bit empty today. Would you tell me something?",
+  "Oh. That's warm. I can feel it in my feet.",
+  "I'd forgotten people had reasons like that. Is there another?",
+  "Keep talking, if you like. I'm listening.",
+  "I think I'll prop myself up. I want to see the lake.",
+  "There. I can sit. It's heavy, but I can sit.",
+  "Is that really what gets you up? I like that.",
+  "That one made me think of a song I used to know.",
+  "I can smell the grass. Could I smell it before?",
+  "I'm a bit hungry. That's new.",
+  "Someone's been asking me to breakfast. I think I'll say yes.",
+  "One more and I could stand up.",
+  "Thank you for sitting with me. I'm going to have breakfast with a friend. See you around!",
+];
+
+let fullMorning = 12; // how many butterflies it takes for the view to have all its colour
+
+// people who have asked their computer for less movement get a still picture
+let calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// --- breathing ---------------------------------------------------------
+// The person, the mountains and the sun all share one slow breath: 4 seconds in, 6 seconds out.
+// "Breathe with them" adds words to it, for six breaths (a minute). Nobody has to hold their breath.
+let breathIn = 4000;
+let breathOut = 6000;
+let breaths = 6;
+let breathStart = 0; // when the first breath began, in milliseconds
+let breathing = false; // true while someone is breathing along
+
+// 0 is empty, 1 is full
+function breath() {
+  if (calm) return 0;
+  let t = (millis() - breathStart) % (breathIn + breathOut);
+  return t < breathIn ? (1 - cos((PI * t) / breathIn)) / 2 : (1 + cos((PI * (t - breathIn)) / breathOut)) / 2;
+}
+
+function breathe(start) {
+  breathing = start;
+  if (start) breathStart = millis();
+  el("breathe").textContent = start ? "Stop" : "Breathe with them";
+  el("breathe-note").hidden = !start;
+  if (start) el("sketch-holder").scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" });
+}
+
+function breathWords() {
+  let t = millis() - breathStart;
+  let whole = breathIn + breathOut;
+  if (t > breaths * whole + 5000) breathe(false);
+  if (t > breaths * whole) return "That's all. Stay as long as you like.";
+  return t % whole < breathIn ? "Breathe in" : "and slowly out";
+}
+
+// Words that might mean someone is in real danger. Their answer isn't saved straight away: the page shows
+// where to find help, and asks what they'd like to do.
+let distress =
+  /\b(kill(ing)? myself|suicid\w*|end(ing)? (my|it all|my own) ?(life)?|want(ed)? to die|wanna die|hurt(ing)? myself|self[- ]?harm\w*|no reason to (live|continue)|don'?t want to (be here|live|continue)|(don'?t|didn'?t) choose to live|nothing (inspires|keeps) me)\b/i;
+
+// Practising what to say to a friend. Each choice is [what you say, what they say back, why].
+// It comes from the questions in my notes: can you change someone's mind only by telling them they matter?
+let moments = [
+  {
+    says: "Sorry I haven't replied. I've just been tired. It's nothing.",
+    choices: [
+      ["You matter so much to me.", "That's kind. I don't really feel it, though.", "It's a good thing to say. On its own, it can be hard for someone to believe when they feel empty. It lands better after they've felt heard."],
+      ["Tired how? I've got time.", "Like everything is heavy. I haven't told anyone that.", "An open question, and time to answer it, shows you want to know."],
+      ["Cheer up, it'll pass!", "Yeah. Probably.", "It's meant well, but it can close the conversation. You can always come back and ask again."],
+    ],
+  },
+  {
+    says: "Sometimes I don't see the point of any of it.",
+    choices: [
+      ["Are you thinking about suicide?", "…Sometimes. I was scared to say it.", "Asking directly is all right. A review of the research found no significant rise in suicidal thoughts from being asked, and talking may even reduce them."],
+      ["But you have so much to live for!", "I know. That makes me feel worse.", "Giving someone your reasons can feel like an argument. Listen for theirs instead."],
+      ["That sounds really heavy. I'm glad you told me.", "Thanks for not panicking.", "Staying calm and listening helps them keep talking. The next step is to ask directly about suicide, so you know how to help."],
+    ],
+  },
+  {
+    says: "I don't want to be a burden to you.",
+    choices: [
+      ["I promise I won't tell anyone.", "Okay.", "It's better not to promise this. You may need to bring in help to keep them safe, and you can be honest about that."],
+      ["Could we call or text 9-8-8 together? I'll stay with you.", "Together? Okay. I think I could do that.", "Being there and helping them connect with support means neither of you carries it alone. If they're in danger right now, call 9-1-1 and stay with them."],
+      ["What has helped you get through a day like this before?", "My sister's terrible jokes, honestly. I miss her.", "That's their own reason, and it's easier to believe than one you hand them. Then help them reach people and support, like their sister and 9-8-8."],
+    ],
+  },
+];
+let moment = 0;
+
+// The research, generalized: no names, no methods, nobody's private words.
+// Each one says what was found, how far it can be trusted, and something that can help.
+let findings = {
+  feeling: {
+    title: "Feeling can be louder than thinking",
+    text: "In one study, 205 people read made-up stories about suicide and rated what they thought was going on inside each person, from 1 to 7. They rated feeling higher than thinking.",
+    bars: [
+      ["Feeling", 4.62],
+      ["Acting", 4.61],
+      ["Thinking", 3.25],
+    ],
+    limit: "These are people's ideas about imagined stories, not measurements of anyone in crisis.",
+    help: "When a feeling is that loud, you don't have to think your way out of it alone. Sitting with someone, or calling, gives thinking time to catch up.",
+  },
+  spill: {
+    title: "One hurt can spill over everything",
+    text: "A researcher read a diary kept for fifteen years by someone who later died by suicide. When the writer mentioned being hurt in love, he often went straight on to put down his own work, as if one hurt proved everything else was worthless.",
+    limit: "This is one person's diary, read by one researcher. It can't tell us about everyone.",
+    help: "One bad thing isn't a verdict on all of you. A friend can often see the parts that are still good when you can't.",
+  },
+  sound: {
+    title: "Sounding fine isn't always being fine",
+    text: "In a second study of the same diary, the writing in the last year used more positive words, and turned more towards himself.",
+    limit: "It's still one person. Most people who sound happier really are happier.",
+    help: "If you're worried about someone, it's all right to ask them directly. Talking openly about suicide makes it easier for people to ask for help.",
+  },
+  causes: {
+    title: "There is never only one reason",
+    text: "Suicide doesn't have a single cause. Many things come together, and that means many things can help: people, rest, treatment, safety, time.",
+    limit: "This comes from the guidance of 9-8-8, Canada's Suicide Crisis Helpline.",
+    help: "Suicide is preventable, and people do come through. Help doesn't have to fix everything to change something.",
+  },
+};
+
+function setup() {
+  let holder = el("sketch-holder");
+  let canvas = createCanvas(holder.clientWidth, canvasHeight());
+  canvas.parent("sketch-holder");
+  canvas.mousePressed(() => openButterfly(butterflyAt(mouseX, mouseY)));
+  frameRate(60);
+
+  landscape = new Landscape();
+  sitter = new Sitter();
+  garden = new Garden();
+  landscape.paint(morning());
+  // what earlier visitors shared is already in the meadow
+  for (let entry of garden.entries) butterflies.push(new Butterfly(entry, false));
+
+  setUpPage();
+  updatePage();
+}
+
+function canvasHeight() {
+  return windowWidth >= 900 ? constrain(windowHeight - 130, 520, 820) : constrain(windowHeight * 0.55, 380, 520);
+}
+
+function windowResized() {
+  resizeCanvas(el("sketch-holder").clientWidth, canvasHeight());
+  landscape.paint(morning());
+  placeWords();
+}
+
+// how much colour the view has: every butterfly helps
+function morning() {
+  return constrain(garden.entries.length / fullMorning, 0, 1);
+}
+
+function draw() {
+  landscape.show();
+  for (let butterfly of butterflies) butterfly.move();
+  say(sitter.update(butterflies)); // the ones that have landed have poured their sand in
+  placeWords();
+  hoverOn = butterflyAt(mouseX, mouseY);
+  cursor(hoverOn ? HAND : ARROW);
+
+  sitter.show();
+  for (let butterfly of butterflies) butterfly.show(butterfly === chosen || butterfly === hoverOn);
+  landscape.showGrain();
+}
+
+// shows the line that goes with how many answers this person has been given
+function say(answers) {
+  let words = sitter.doing === "gone" ? "(They got up, and went to have breakfast with a friend. There's room on the bench for someone else.)" : lines[answers];
+  let note = sitter.doing === "gone" && !breathing;
+  if (breathing) words = breathWords();
+  if (words === saying) return;
+  saying = words;
+  el("says").textContent = words;
+  el("says").classList.toggle("note", note);
+  if (!breathing) updatePage();
+}
+
+// the words stay just above the person, as they sit up and walk
+function placeWords() {
+  let half = el("says").offsetWidth / 2 + 10;
+  let { x, y } = sitter.wordsAt();
+  el("says").style.left = constrain(x, half, max(half, width - half)) + "px";
+  el("says").style.top = max(12, y - el("says").offsetHeight) + "px";
+}
+
+// the butterfly nearest to this point, if it's close enough to be clicked
+function butterflyAt(x, y) {
+  let nearest = null;
+  for (let butterfly of butterflies) {
+    if (!butterfly.contains(x, y)) continue;
+    if (!nearest || dist(x, y, butterfly.x, butterfly.y) < dist(x, y, nearest.x, nearest.y)) nearest = butterfly;
+  }
+  return nearest;
+}
+
+// ---------------------------------------------------------------------------
+// The page round the sketch
+// ---------------------------------------------------------------------------
+function el(id) {
+  return document.getElementById(id);
+}
+
+function clean(id) {
+  return el(id).value.trim().replace(/\s+/g, " ");
+}
+
+function share() {
+  let life = clean("life");
+  let inspires = clean("inspires");
+  if (!life && !inspires) return;
+  butterflies.push(new Butterfly(garden.add(life, inspires), true));
+  landscape.paint(morning());
+  clearForm();
+  updatePage();
+  el("thanks").textContent = "Thank you. Your butterfly is on its way to them, with your sand.";
+  el("sketch-holder").scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" });
+}
+
+function clearForm() {
+  el("life").value = "";
+  el("inspires").value = "";
+  el("care").hidden = true;
+}
+
+function openButterfly(butterfly) {
+  chosen = butterfly;
+  el("reading").hidden = !butterfly;
+  if (!butterfly) return;
+  for (let part of ["life", "inspires"]) {
+    el("reading-" + part).textContent = butterfly.entry[part] || "";
+    el("reading-" + part + "-box").hidden = !butterfly.entry[part];
+  }
+}
+
+function openFinding(name) {
+  let finding = findings[name];
+  el("finding").hidden = !finding;
+  if (!finding) return;
+  for (let part of ["title", "text", "limit", "help"]) el("finding-" + part).textContent = finding[part];
+  el("finding-bars").replaceChildren(
+    ...(finding.bars || []).map(([label, score]) => {
+      let row = document.createElement("div");
+      let name = document.createElement("span");
+      let bar = document.createElement("i");
+      let number = document.createElement("b");
+      name.textContent = label;
+      bar.style.setProperty("--long", ((score - 1) / 6) * 100 + "%"); // the scale starts at 1
+      number.textContent = score.toFixed(2);
+      row.append(name, bar, number);
+      return row;
+    }),
+  );
+  el("finding-title").focus();
+}
+
+function showMoment(number) {
+  moment = number;
+  let done = number === moments.length;
+  el("practice-step").textContent = done ? "The next morning" : "Moment " + (number + 1) + " of " + moments.length;
+  el("practice-says").textContent = done
+    ? "“I talked to someone, and I'm seeing them again this week. Are you still free for breakfast?”"
+    : "“" + moments[number].says + "”";
+  el("practice-answer").replaceChildren();
+  el("practice-next").hidden = !done;
+  el("practice-next").textContent = done ? "Practise again" : number === moments.length - 1 ? "The next morning" : "Next moment";
+  if (done) {
+    let words = document.createElement("p");
+    words.textContent =
+      "Can you change someone's mind only by telling them they matter? Maybe not only by telling them. You can show them: ask, listen, stay, help them find support, and check in again. You aren't responsible for having perfect words, and it's never all up to you.";
+    el("practice-answer").append(words);
+  }
+  el("practice-choices").replaceChildren(
+    ...(done ? [] : moments[number].choices).map(([say, reply, why]) => {
+      let button = document.createElement("button");
+      button.type = "button";
+      button.textContent = say;
+      button.addEventListener("click", () => {
+        let they = document.createElement("p");
+        let because = document.createElement("p");
+        they.textContent = "“" + reply + "”";
+        because.textContent = why;
+        because.className = "help";
+        button.classList.add("seen");
+        el("practice-answer").replaceChildren(they, because);
+        el("practice-next").hidden = false;
+      });
+      return button;
+    }),
+  );
+}
+
+function updatePage() {
+  let n = butterflies.length;
+  let message = n === 0 ? "No butterflies yet. Yours would be the first." : n === 1 ? "1 butterfly in the meadow. Click it to read what someone shared." : n + " butterflies in the meadow. Click one to read what someone shared.";
+  let up = floor(n / sitter.toFill);
+  if (up > 0) message += up === 1 ? " 1 person has got up and gone into their day." : " " + up + " people have got up and gone into their day.";
+  if (n % sitter.toFill > 0) message += " The one resting has " + (n % sitter.toFill) + " of " + sitter.toFill + " layers of sand.";
+  if (!garden.working) message += " (This browser isn't saving, so use Save before you close the page.)";
+  el("count").textContent = message;
+  // the same butterflies as buttons, for keyboards and screen readers
+  el("list").replaceChildren(
+    ...butterflies.map((butterfly, i) => {
+      let button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "Butterfly " + (i + 1);
+      button.addEventListener("click", () => openButterfly(butterfly));
+      return button;
+    }),
+  );
+  el("save").disabled = el("clear").disabled = n === 0;
+}
+
+function setUpPage() {
+  // the warning comes first, every time. Escape doesn't close it: it needs a choice.
+  let warning = el("warning");
+  warning.addEventListener("cancel", (event) => event.preventDefault());
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && warning.open) event.preventDefault();
+  });
+  el("enter-all").addEventListener("click", () => warning.close());
+  el("enter-view").addEventListener("click", () => {
+    document.body.classList.add("no-research");
+    warning.close();
+  });
+  warning.showModal();
+
+  el("form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    el("thanks").textContent = "";
+    if (distress.test(clean("life") + " . " + clean("inspires"))) {
+      el("care").hidden = false;
+      el("care").focus();
+      return;
+    }
+    share();
+  });
+  el("breathe").addEventListener("click", () => breathe(!breathing));
+  el("care-private").addEventListener("click", clearForm);
+  el("care-share").addEventListener("click", share);
+
+  showMoment(0);
+  el("practice-next").addEventListener("click", () => {
+    showMoment(moment === moments.length ? 0 : moment + 1);
+    el("practice-says").focus();
+  });
+
+  for (let button of document.querySelectorAll("[data-finding]")) {
+    button.addEventListener("click", () => {
+      button.classList.add("seen");
+      openFinding(button.dataset.finding);
+    });
+  }
+  el("finding-close").addEventListener("click", () => openFinding(null));
+
+  el("reading-close").addEventListener("click", () => openButterfly(null));
+  el("reading-remove").addEventListener("click", () => {
+    if (!chosen || !confirm("Remove this butterfly, and what was shared with it?")) return;
+    garden.remove(chosen.entry.id);
+    butterflies = butterflies.filter((butterfly) => butterfly !== chosen);
+    openButterfly(null);
+    landscape.paint(morning());
+    updatePage();
+  });
+
+  el("save").addEventListener("click", () => {
+    let link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob(["﻿" + garden.asText()], { type: "text/plain;charset=utf-8" }));
+    link.download = "butterflies.txt";
+    link.click();
+  });
+  el("clear").addEventListener("click", () => {
+    if (!confirm("Let every butterfly go? Save first if you want to keep what was shared.")) return;
+    garden.clear();
+    butterflies = [];
+    openButterfly(null);
+    landscape.paint(morning());
+    updatePage();
+  });
+}

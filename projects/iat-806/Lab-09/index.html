@@ -22,7 +22,12 @@
     <script src="js/voice.js" defer></script>
     <script src="js/written-lines.js" defer></script>
     <script src="js/prompt.js" defer></script>
+    <script src="js/vendor/qrcode.js" defer></script>
+    <script src="js/keepsake.js" defer></script>
+    <script src="js/perspective.js" defer></script>
+    <script src="js/play-data.js" defer></script>
     <script src="js/game.js" defer></script>
+    <script src="js/picture-chat.js" defer></script>
   </head>
   <body>
     <!-- Back to the rest of the site: three folders up is the landing page. -->
@@ -55,16 +60,44 @@
 
     <main>
       <!-- the little planet and whoever is on it, redrawn for each scene -->
-      <svg id="stage" viewBox="0 0 400 230" role="img" aria-label="A small planet"></svg>
+      <div class="picture">
+        <svg id="stage" viewBox="0 0 400 230" role="group" aria-label="A small planet. Choose anyone on it to talk with them."></svg>
 
-      <!-- how the character feels, from the model's answer -->
-      <p id="mood" aria-live="polite"></p>
+        <!-- go round the planet; dragging the picture does the same (lookAround in js/game.js) -->
+        <button type="button" id="look-left" class="look" aria-label="Go left around the planet">‹</button>
+        <button type="button" id="look-right" class="look" aria-label="Go right around the planet">›</button>
 
-      <!-- the story so far -->
-      <div id="log" aria-live="polite"></div>
+        <!-- opens when someone in the picture is tapped (js/picture-chat.js) -->
+        <section id="picture-chat" aria-labelledby="picture-chat-title" hidden>
+          <div class="picture-chat-top">
+            <strong id="picture-chat-title"></strong>
+            <button type="button" id="picture-chat-close" aria-label="Close">×</button>
+          </div>
+          <p id="picture-chat-reply" aria-live="polite"></p>
+          <form id="picture-chat-form">
+            <input id="picture-chat-input" type="text" maxlength="500" autocomplete="off" aria-label="What you say" />
+            <button type="submit" class="primary">Say</button>
+          </form>
+        </section>
+      </div>
 
-      <!-- buttons and the text box for what you say or think -->
-      <div id="controls"></div>
+      <!-- the page of words: on a wide screen it's the right-hand page of the book -->
+      <div class="page">
+        <!-- how the character feels, from the model's answer -->
+        <p id="mood" aria-live="polite"></p>
+
+        <!-- the story so far -->
+        <div id="log" aria-live="polite"></div>
+
+        <!-- shown while the story is being told or read aloud -->
+        <div id="hurry">
+          <span>Click the words to go to the next line</span>
+          <button type="button" id="skip">Skip ahead ▸▸</button>
+        </div>
+
+        <!-- buttons and the text box for what you say or think -->
+        <div id="controls"></div>
+      </div>
     </main>
 
     <aside id="support" hidden>
@@ -127,6 +160,12 @@
         himself feels true. Speed mattered too: OpenRouter mostly took 4 to 15 seconds, and qwen3:8b took 20 seconds
         to over a minute when it met a new prompt, then 5 to 8 seconds when asked again. Ollama keeps what you type on
         your own computer; OpenRouter sends it away. This was a small test, so another five tries could look different.
+      </p>
+
+      <h3>How people played</h3>
+      <p>
+        If a player agrees, the game counts how much they listened, skipped and answered, as numbers only, in their own
+        browser. <a href="data.html">See the numbers for this browser.</a>
       </p>
 
       <h3>What I learned</h3>
