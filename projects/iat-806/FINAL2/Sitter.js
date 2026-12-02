@@ -38,6 +38,13 @@ const POSES = {
   },
 };
 
+// The upright poses were drawn 20 to the left of the middle of the bench, so this moves them over.
+function toMiddle(pose) {
+  let move = (part) => (typeof part[0] === "number" ? [part[0] + 20, part[1]] : part.map(move));
+  return Object.fromEntries(Object.entries(pose).map(([joint, part]) => [joint, move(part)]));
+}
+for (let name of ["slump", "sit", "stand"]) POSES[name] = toMiddle(POSES[name]);
+
 // Which pose goes with how much energy. In between, they move from one to the next.
 const ENERGY = [
   [0, "lie"],
@@ -76,7 +83,7 @@ class Sitter {
   }
 
   x() {
-    return width >= 900 ? width * 0.66 : width * 0.5;
+    return width * 0.5;
   }
   // where the seat is, in the meadow
   y() {
@@ -94,7 +101,7 @@ class Sitter {
 
   // where their words go: just above their head, or above the bench if they've gone
   wordsAt() {
-    let [x, y] = this.doing === "gone" ? [0, -30] : [this.pose.head[0] * 0.5 + this.walked(), this.pose.head[1]];
+    let [x, y] = this.doing === "gone" ? [0, -30] : [this.walked(), this.pose.head[1]];
     return { x: this.x() + x * this.size(), y: this.y() + (y - 76) * this.size() };
   }
 
@@ -191,11 +198,11 @@ class Sitter {
     ];
     let arm = (s) => [[-22 + s * 30, -96], [-8 + s * 46, -64]];
     let bob = abs(swing) * 4;
-    return {
+    return toMiddle({
       head: [-14, -184 + bob], chest: [-18, -132 + bob], hip: [-20, -66 + bob],
       left: arm(-swing), right: arm(swing),
       leftLeg: leg(swing), rightLeg: leg(-swing),
-    };
+    });
   }
 
   // ---------------------------------------------------------------------------

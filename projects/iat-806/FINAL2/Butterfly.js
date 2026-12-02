@@ -7,14 +7,15 @@ class Butterfly {
   // isNew = false for butterflies that were saved earlier: they start on their flower.
   constructor(entry, isNew) {
     this.entry = entry;
+    this.isNew = isNew;
     this.number = Number(entry.id.split("-")[1]) || 1; // always the same for this butterfly
     this.beat = this.number % 100;
     this.angle = ((this.number % 13) - 6) * 0.06;
     this.doing = isNew ? "arriving" : "home";
     this.rested = 0; // frames spent on the shoulder
     if (isNew) {
-      this.x = width >= 900 ? width * 0.3 : width * 0.15;
-      this.y = height * 0.4;
+      this.x = width / 2; // it comes down from where the words were written
+      this.y = 10;
     } else {
       let flower = this.flower();
       this.x = flower.x;
@@ -23,9 +24,9 @@ class Butterfly {
   }
 
   flower() {
-    // not under the bench, and not behind the questions
+    // not under the bench
     let spots = landscape.flowers.filter(
-      (spot) => abs(spot.x - sitter.x()) > 135 * sitter.size() && !(width >= 900 && spot.x < landscape.left() && spot.y < 640),
+      (spot) => abs(spot.x - sitter.x()) > (width < 500 ? 135 : 185) * sitter.size(),
     );
     // each has a flower of its own, spread over the meadow, until there are more butterflies than flowers
     let step = spots.length % 17 ? 17 : 19;

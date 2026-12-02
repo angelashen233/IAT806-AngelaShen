@@ -4,6 +4,7 @@
 // and in the end they get up and walk off into the day. The butterflies stay for the next visitor to find.
 //
 // Landscape.js: the view. Sitter.js: the person. Butterfly.js: one answer. Garden.js: saves the answers.
+// Replies.js: what the person says back.
 // moments (below): practising what to say. findings: the research, in general terms. The page's words about it are in index.html.
 
 let landscape;
@@ -13,23 +14,6 @@ let butterflies = [];
 let chosen = null; // the butterfly being read
 let hoverOn = null;
 let saying = ""; // what the person is saying
-
-// What they say, from empty to full: one line for each answer they've been given.
-let lines = [
-  "Hi. I'm only resting. I feel a bit empty today. Would you tell me something?",
-  "Oh. That's warm. I can feel it in my feet.",
-  "I'd forgotten people had reasons like that. Is there another?",
-  "Keep talking, if you like. I'm listening.",
-  "I think I'll prop myself up. I want to see the lake.",
-  "There. I can sit. It's heavy, but I can sit.",
-  "Is that really what gets you up? I like that.",
-  "That one made me think of a song I used to know.",
-  "I can smell the grass. Could I smell it before?",
-  "I'm a bit hungry. That's new.",
-  "Someone's been asking me to breakfast. I think I'll say yes.",
-  "One more and I could stand up.",
-  "Thank you for sitting with me. I'm going to have breakfast with a friend. See you around!",
-];
 
 let fullMorning = 12; // how many butterflies it takes for the view to have all its colour
 
@@ -71,7 +55,7 @@ function breathWords() {
 // Words that might mean someone is in real danger. Their answer isn't saved straight away: the page shows
 // where to find help, and asks what they'd like to do.
 let distress =
-  /\b(kill(ing)? myself|suicid\w*|end(ing)? (my|it all|my own) ?(life)?|want(ed)? to die|wanna die|hurt(ing)? myself|self[- ]?harm\w*|no reason to (live|continue)|don'?t want to (be here|live|continue)|(don'?t|didn'?t) choose to live|nothing (inspires|keeps) me)\b/i;
+  /\b(kill(ing)? myself|suicid\w*|end(ing)? (my|it all|my own) ?(life)?|want(ed)? to die|wanna die|hurt(ing)? myself|self[- ]?harm\w*|no reason to (live|continue)|don'?t want to (be here|live|continue)|(don'?t|didn'?t) choose to live|nothing (inspires|keeps) me)\b|^\W*(nothing|no ?one|nobody)( (really|at all|anymore|any more|right now|now))*\W*$/i;
 
 // Practising what to say to a friend. Each choice is [what you say, what they say back, why].
 // It comes from the questions in my notes: can you change someone's mind only by telling them they matter?
@@ -156,7 +140,7 @@ function setup() {
 }
 
 function canvasHeight() {
-  return windowWidth >= 900 ? constrain(windowHeight - 130, 520, 820) : constrain(windowHeight * 0.55, 380, 520);
+  return windowWidth >= 900 ? constrain(windowHeight - 350, 440, 700) : constrain(windowHeight * 0.55, 380, 520);
 }
 
 function windowResized() {
@@ -183,9 +167,10 @@ function draw() {
   landscape.showGrain();
 }
 
-// shows the line that goes with how many answers this person has been given
+// shows what they say back (Replies.js), or the words for breathing
 function say(answers) {
-  let words = sitter.doing === "gone" ? "(They got up, and went to have breakfast with a friend. There's room on the bench for someone else.)" : lines[answers];
+  let landed = butterflies.filter((butterfly) => butterfly.doing !== "arriving").slice(0, sitter.who * sitter.toFill + answers);
+  let words = sitter.doing === "gone" ? "(They got up, and went to have breakfast with a friend. There's room on the bench for someone else.)" : replyTo(answers, landed);
   let note = sitter.doing === "gone" && !breathing;
   if (breathing) words = breathWords();
   if (words === saying) return;
@@ -225,10 +210,9 @@ function clean(id) {
 }
 
 function share() {
-  let life = clean("life");
   let inspires = clean("inspires");
-  if (!life && !inspires) return;
-  butterflies.push(new Butterfly(garden.add(life, inspires), true));
+  if (!inspires) return;
+  butterflies.push(new Butterfly(garden.add("", inspires), true));
   landscape.paint(morning());
   clearForm();
   updatePage();
@@ -237,7 +221,6 @@ function share() {
 }
 
 function clearForm() {
-  el("life").value = "";
   el("inspires").value = "";
   el("care").hidden = true;
 }
@@ -347,7 +330,7 @@ function setUpPage() {
   el("form").addEventListener("submit", (event) => {
     event.preventDefault();
     el("thanks").textContent = "";
-    if (distress.test(clean("life") + " . " + clean("inspires"))) {
+    if (distress.test(clean("inspires"))) {
       el("care").hidden = false;
       el("care").focus();
       return;

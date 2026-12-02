@@ -6,7 +6,8 @@ const SMALL_WORDS = new Set(
   "about after again also always because been before being could does doing don't down each even every everything feel from gets give going good have having help here into i'm it's just keep kind know life like live lives living long look love made make makes many more most much myself never only other over people person really reason reasons same seeing some someone something still such than that that's their them then there these they thing things think this those through time very want wants what when where which while will with without would year years your choose inspires inspire inspired".split(" "),
 );
 
-const QUESTIONS = ["Where did that start?", "Who else knows that about you?", "When did you last do that?", "What does that look like on an ordinary day?", "Is it the same as it was a few years ago?"];
+// They don't ask anything: the page has one question, and this isn't another.
+const MORE = ["I'd like to hear more about that.", "I hadn't thought of that one.", "I'll remember that.", "Tell me more, if you like.", "There's a story in that."];
 
 // the words in an answer that say what it's about
 function bigWords(text) {
@@ -50,8 +51,8 @@ function replyTo(answers, landed) {
   // nobody has answered since the page opened
   if (!last || !last.isNew || answers === 0) {
     let known = landed.filter((butterfly) => canQuote(butterfly.entry));
-    if (known.length === 0) return "Hi. I'm resting here for a bit. What would you tell me?";
-    return "Hi. Someone before you told me " + quote(parts(known[known.length - 1].entry)[0]) + ". What about you?";
+    if (known.length === 0) return "Hi. I'm resting here for a bit. I'm listening.";
+    return "Hi. Someone before you told me " + quote(parts(known[known.length - 1].entry)[0]) + ". That's interesting.";
   }
 
   let entry = last.entry;
@@ -59,11 +60,11 @@ function replyTo(answers, landed) {
 
   let said = quote(parts(entry)[0]);
   if (answers === sitter.toFill) return "I'm off to have breakfast with a friend. I'll tell them about " + said + ". See you around!";
-  if (answers === 4) return said + "? That's interesting. Hang on, let me prop myself up.";
-  if (answers === 5) return "Let me sit up for this. " + said + ". " + QUESTIONS[0];
+  if (answers === 4) return said + ". That's interesting. Hang on, let me prop myself up.";
+  if (answers === 5) return "Let me sit up for this. " + said + ". " + MORE[0];
 
   let another = findAnother(entry, landed.slice(0, -1).map((butterfly) => butterfly.entry));
   if (another && another.word) return "That's interesting. Someone else mentioned “" + another.word + "” too: " + quote(another.text) + ".";
   if (another && answers % 2 === 0) return "That's interesting. You said " + said + ", and someone before you said " + quote(another.text) + ".";
-  return said + ". That's interesting. " + QUESTIONS[landed.length % QUESTIONS.length];
+  return said + ". That's interesting. " + MORE[landed.length % MORE.length];
 }

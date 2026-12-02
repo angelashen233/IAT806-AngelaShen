@@ -47,9 +47,9 @@ class Landscape {
     return height * 0.62;
   }
 
-  // on a wide screen the view starts to the right of the questions
+  // the view is in the middle, with empty paper on both sides of a wide screen
   left() {
-    return width >= 900 ? max(470, width * 0.36) : 0;
+    return max(0, (width - 1040) / 2);
   }
 
   paint(brightness) {
@@ -92,7 +92,7 @@ class Landscape {
   show() {
     clear();
     let start = this.left();
-    let wide = width - start;
+    let wide = width - start * 2;
     let base = this.horizon();
     let at = ([x, y]) => [start + x * wide, base - y * height];
     // drawn along the points, going a little too far at each end, like a quick pen
@@ -119,24 +119,24 @@ class Landscape {
     endShape();
 
     // the mountains are one line
-    let ridge = [[0.02, 0], [0.16, 0.13], [0.24, 0.08], [0.5, 0.4], [0.68, 0.16], [0.82, 0.29], [1, 0.09]].map(([x, y]) => at([x, y * (1 + breath() * 0.035)])); // they breathe too
+    let ridge = [[0.02, 0], [0.16, 0.13], [0.24, 0.08], [0.5, 0.4], [0.7, 0.14], [0.82, 0.25], [0.98, 0]].map(([x, y]) => at([x, y * (1 + breath() * 0.035)])); // they breathe too
     noStroke();
     fill(...PAPER); // hides the part of the sun that's behind them
-    this.shape([...ridge, [width, base]]);
-    this.wash([...ridge, [width, base]], [150, 165, 220]);
+    this.shape(ridge);
+    this.wash(ridge, [150, 165, 220]);
     pen(ridge, 4, 7);
     // snow
-    for (let [x, y, s] of [[0.5, 0.4, 1], [0.82, 0.29, 0.7]]) {
+    for (let [x, y, s] of [[0.5, 0.4, 1], [0.82, 0.25, 0.6]]) {
       let snow = [[-0.065, -0.08], [-0.025, -0.055], [0, -0.09], [0.03, -0.055], [0.051, -0.068]];
       let points = snow.map(([dx, dy]) => at([x + dx * s, (y + dy * s) * (1 + breath() * 0.035)]));
       pen(points, 3);
     }
 
     // the lake
-    let shore = [[0.02, 0], [0.1, -0.07], [0.3, -0.1], [0.6, -0.085], [0.85, -0.11], [1, -0.1], [1, 0]].map(at);
+    let shore = [[0.02, 0], [0.1, -0.07], [0.3, -0.1], [0.6, -0.085], [0.82, -0.09], [0.92, -0.06], [0.98, 0]].map(at);
     this.wash(shore, [110, 190, 215]);
-    pen([at([0.02, 0]), [width, base]], 4, 6);
-    for (let [x, y, long] of [[0.12, 0.03, 0.07], [0.72, 0.035, 0.08], [0.88, 0.065, 0.06]]) {
+    pen([at([0.02, 0]), at([0.98, 0])], 4, 6);
+    for (let [x, y, long] of [[0.12, 0.03, 0.07], [0.72, 0.035, 0.08], [0.84, 0.06, 0.05]]) {
       let drift = calm ? 0 : sin(frameCount * 0.015 + x * 20) * 6;
       penLine(start + x * wide + drift, base + y * height, start + (x + long) * wide + drift, base + y * height + 3, 2.6, 4);
     }

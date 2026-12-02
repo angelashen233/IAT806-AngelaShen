@@ -21,6 +21,7 @@
     <script src="Landscape.js"></script>
     <script src="Sitter.js"></script>
     <script src="Butterfly.js"></script>
+    <script src="Replies.js"></script>
     <script src="sketch.js"></script>
   </head>
   <body>
@@ -44,7 +45,7 @@
         harm, and nobody's private words.
       </p>
       <p>
-        You can leave at any time. You can also skip the research and only see the view, the questions and the
+        You can leave at any time. You can also skip the research and only see the view, the question and the
         butterflies.
       </p>
       <p class="help">
@@ -53,7 +54,7 @@
         <a href="https://findahelpline.com" target="_blank" rel="noopener">findahelpline.com</a>.
       </p>
       <div class="row">
-        <button type="button" id="enter-view">Only the view and the questions</button>
+        <button type="button" id="enter-view">Only the view and the question</button>
         <button type="button" id="enter-all">Come in, with the research</button>
         <a class="button" href="../index.html">Not today</a>
       </div>
@@ -69,30 +70,30 @@
     </header>
 
     <main>
+      <form id="form">
+        <h1>The Bench and the Butterflies</h1>
+        <label for="inspires">What inspires you?</label>
+        <textarea id="inspires" rows="1" maxlength="240" placeholder="Type here…"></textarea>
+        <button type="submit">Reply</button>
+        <button type="button" id="breathe">Breathe with them</button>
+        <p id="breathe-note" class="small" hidden>
+          Six slow breaths. Go at your own pace, or only watch. If it doesn't feel good, you can stop.
+        </p>
+        <p class="small">
+          Your reply becomes a butterfly. No names needed. The next person on this computer can read it,
+          and the one on the bench may repeat a bit of it.
+        </p>
+        <p id="thanks" class="small" aria-live="polite"></p>
+      </form>
+
       <div class="full-bleed picture">
         <div id="sketch-holder"></div>
         <!-- what the person on the bench says -->
         <p id="says" aria-live="polite"></p>
 
-        <form id="form">
-          <h1>The Bench and the Butterflies</h1>
-          <label for="life">Why do you choose to live the life you do?</label>
-          <textarea id="life" rows="1" maxlength="240"></textarea>
-          <label for="inspires">What inspires you?</label>
-          <textarea id="inspires" rows="1" maxlength="240"></textarea>
-          <button type="submit">Reply</button>
-          <button type="button" id="breathe">Breathe with them</button>
-          <p id="breathe-note" class="small" hidden>
-            Six slow breaths. Go at your own pace, or only watch. If it doesn't feel good, you can stop.
-          </p>
-          <p class="small">
-            Your reply becomes a butterfly. No names needed. The next person on this computer can read it.
-          </p>
-          <p id="thanks" class="small" aria-live="polite"></p>
-        </form>
-
         <!-- opens when a butterfly is clicked -->
         <section id="reading" role="status" hidden>
+          <!-- only for butterflies from when there were two questions -->
           <div id="reading-life-box">
             <h3>Why they choose the life they live</h3>
             <p id="reading-life"></p>
