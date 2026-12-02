@@ -86,10 +86,9 @@
       </p>
 
       <h3>How the model runs</h3>
-      <!-- TODO: say which way you handed it in with, and which model -->
-      <p class="todo">
-        <em>Which way you ran the model (OpenRouter, Ollama or WebLLM) and which model. The page is set up for
-        OpenRouter with <code>nvidia/nemotron-3.5-super-vl:free</code>.</em>
+      <p>
+        This page uses OpenRouter, with <code>nvidia/nemotron-3.5-super-vl:free</code>. It was also tested with
+        Ollama, using <code>qwen3:8b</code> and <code>llama3.2:1b</code>.
       </p>
 
       <h3>My prompt</h3>
@@ -100,11 +99,44 @@
       </p>
       <pre id="prompt-example">(The example appears here when the page is opened with Live Server or on GitHub Pages.)</pre>
 
+      <h3>Same question, five times</h3>
+      <p>
+        What happens if you ask a character the same thing again? The fox was told "There is a rose I left behind,"
+        and the King was asked "Doesn't holding on so tight hurt?", five times each on three models.
+      </p>
+      <p>
+        <strong>OpenRouter (nemotron)</strong> had the most varied fox. It was curious every time and nearly always
+        began "A rose left behind," but then it wandered somewhere new: "did she keep watching the road?", or "does
+        she only feel the quiet?" Its King barely moved. He was angry all five times, and always started with "It
+        does not hurt." That sameness suits him, because he's a man who can't let go of anything.
+      </p>
+      <p>
+        <strong>Ollama with qwen3:8b</strong> was the steadiest, almost like an actor who has learned one line. Its
+        King said "It does. But I cannot let go. Not ever." four times, and added "Not now" on the fifth. It's a
+        lovely line, but he's supposed to deny the pain, so it was consistently a different King from the one in the
+        prompt.
+      </p>
+      <p>
+        <strong>Ollama with llama3.2:1b</strong> was the most unpredictable, and not in a good way. One fox described
+        itself sniffing the petals instead of talking, and another just said "Serene." The King never got a line out:
+        he refused three times and said only "Calm" twice. The game threw out seven of its ten answers and used its
+        written lines instead.
+      </p>
+      <p>
+        So different isn't always better. A fox that changes makes you want to play again, and a King who repeats
+        himself feels true. Speed mattered too: OpenRouter mostly took 4 to 15 seconds, and qwen3:8b took 20 seconds
+        to over a minute when it met a new prompt, then 5 to 8 seconds when asked again. Ollama keeps what you type on
+        your own computer; OpenRouter sends it away. This was a small test, so another five tries could look different.
+      </p>
+
       <h3>What I learned</h3>
-      <!-- TODO: write this yourself -->
-      <p class="todo">
-        <em>Write two or three sentences: what worked, what surprised you, and how Ollama or WebLLM felt compared to
-        OpenRouter.</em>
+      <p>
+        What worked best was asking for two small things, a mood and a line. One word was enough to change a face, the
+        colour of the sky, and how a goodbye goes. The biggest surprise was that the careful rules I gave the
+        characters about sadness and drinking made the smallest model refuse to play them at all, and a shorter prompt
+        only helped a little. OpenRouter felt like talking to someone. Ollama felt more private, but I had to choose
+        between a slow model that stayed in the story and a quick one that kept falling out of it. I also learned not
+        to trust an answer until the code has checked it, and to always have a written line ready for when it fails.
       </p>
     </section>
 
