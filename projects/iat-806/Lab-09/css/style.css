@@ -1,0 +1,1120 @@
+:root {
+  --night: #0d1330;
+  --night-2: #1d2552;
+  --paper: #f6efdf;
+  --ink: #2b2a33;
+  --muted: #6d6a75;
+  --gold: #e8b04b;
+  --rose: #c94f5d;
+  --line: #e2d7bd;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(ellipse at top, var(--night-2), var(--night) 70%);
+  color: var(--ink);
+  /* Fraunces: a soft, slightly wobbly storybook serif. SOFT rounds its corners; WONK gives it quirky letters. */
+  font-family: "Fraunces", Georgia, serif;
+  font-optical-sizing: auto;
+  font-weight: 380;
+  font-variation-settings: "SOFT" 60, "WONK" 0;
+  font-size: 18px;
+  line-height: 1.6;
+  padding: 0 16px 32px;
+}
+
+header,
+main,
+footer {
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 0 12px;
+}
+
+h1 {
+  margin: 0;
+  color: var(--paper);
+  font-weight: 640;
+  font-style: italic;
+  font-size: 2.3rem;
+  letter-spacing: -0.01em;
+  font-variation-settings: "SOFT" 100, "WONK" 1;
+  text-shadow: 0 0 24px rgb(232 176 75 / 0.35);
+}
+
+/* the moving starfield behind the page (backdrop.js) */
+#backdrop {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.header-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+button.sound {
+  font-size: 0.8rem;
+  padding: 3px 12px;
+  border-color: rgb(246 239 223 / 0.45);
+  color: var(--paper);
+}
+button.sound:hover,
+button.sound:focus-visible {
+  background: var(--paper);
+  color: var(--ink);
+}
+button.sound.off {
+  opacity: 0.6;
+}
+
+.status {
+  font-size: 0.8rem;
+  color: #b9bfdc;
+}
+.status::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+  background: #777;
+  vertical-align: middle;
+}
+.status.online::before {
+  background: #7bd389;
+}
+.status.offline::before {
+  background: var(--gold);
+}
+
+/* a whisper of grain over the whole page, the same grain as the stage (made in game.js) */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image: var(--grain-texture);
+  background-size: 180px;
+  mix-blend-mode: overlay;
+  opacity: 0.12;
+  z-index: 10;
+}
+
+main {
+  background-color: var(--paper);
+  background-image: var(--paper-texture);
+  background-size: 300px;
+  background-blend-mode: multiply;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow:
+    0 20px 50px rgb(0 0 0 / 0.35),
+    0 0 80px rgb(160 150 255 / 0.12);
+}
+
+#stage {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: linear-gradient(var(--night), var(--night-2));
+  transition: filter 1.2s ease;
+}
+
+/* --- the model and its moods ----------------------------------- */
+
+/* which model plays the characters, and the OpenRouter key box */
+.model-bar {
+  max-width: 640px;
+  margin: 0 auto 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  font-size: 0.8rem;
+  color: #b9bfdc;
+}
+.model-bar label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.model-bar input {
+  font: inherit;
+  width: 15rem;
+  max-width: 100%;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #4a5290;
+  background: #121a45;
+  color: var(--paper);
+}
+#model-status:empty {
+  display: none;
+}
+#model-status {
+  color: var(--gold);
+}
+
+/* The character's mood, from the model's answer, tints the whole scene. */
+#stage[data-mood="happy"] {
+  filter: saturate(1.25) brightness(1.08);
+}
+#stage[data-mood="calm"] {
+  filter: saturate(0.9) brightness(1.04) hue-rotate(-8deg);
+}
+#stage[data-mood="curious"] {
+  filter: saturate(1.15) hue-rotate(10deg);
+}
+#stage[data-mood="surprised"] {
+  filter: brightness(1.14) contrast(1.05);
+}
+#stage[data-mood="worried"] {
+  filter: saturate(0.75) brightness(0.92);
+}
+#stage[data-mood="sad"] {
+  filter: saturate(0.55) brightness(0.85) hue-rotate(12deg);
+}
+#stage[data-mood="angry"] {
+  filter: saturate(1.4) contrast(1.1) sepia(0.25) hue-rotate(-18deg);
+}
+
+/* the line under the picture saying how the character feels */
+#mood {
+  margin: 0;
+  padding: 0 22px;
+  min-height: 0;
+  font-size: 0.85rem;
+  font-style: italic;
+  color: var(--muted);
+}
+#mood:not(:empty) {
+  padding-top: 8px;
+}
+#mood.changed {
+  animation: mood-pop 0.6s ease-out;
+}
+@keyframes mood-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* --- notes under the game (Lab 09) ------------------------------ */
+.notes {
+  max-width: 640px;
+  margin: 24px auto 0;
+  padding: 20px 22px;
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 0.95rem;
+}
+.notes h2 {
+  margin: 0 0 8px;
+  font-size: 1.3rem;
+}
+.notes h3 {
+  margin: 18px 0 6px;
+  font-size: 1rem;
+}
+.notes p {
+  margin: 0 0 10px;
+}
+.notes pre {
+  max-height: 22rem;
+  overflow: auto;
+  padding: 12px;
+  border-radius: 8px;
+  background: #fffdf7;
+  border: 1px solid var(--line);
+  font-size: 0.72rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+/* a part still to write before handing in */
+.notes .todo {
+  border-left: 3px solid var(--gold);
+  padding-left: 10px;
+  color: var(--muted);
+}
+
+/* --- stage animations (the SVG art is drawn in game.js) ------- */
+
+/* Each animated part rotates or stretches around its own box, not the whole picture. */
+#stage .bob,
+#stage .sway,
+#stage .scarf,
+#stage .scarf-r,
+#stage .tail,
+#stage .feather,
+#stage .pennant,
+#stage .smoke {
+  transform-box: fill-box;
+}
+
+#stage .scene {
+  animation: scene-in 0.7s ease-out;
+}
+@keyframes scene-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+#stage .twinkle {
+  animation: twinkle 3.2s ease-in-out infinite;
+}
+@keyframes twinkle {
+  50% {
+    opacity: 0.15;
+  }
+}
+
+/* characters breathe: a slight stretch upward from their feet */
+#stage .bob {
+  transform-origin: 50% 100%;
+  animation: breathe 4s ease-in-out infinite;
+}
+@keyframes breathe {
+  50% {
+    transform: scaleY(1.025);
+  }
+}
+
+#stage .sway {
+  transform-origin: 50% 100%;
+  animation: sway 5s ease-in-out infinite;
+}
+@keyframes sway {
+  0%,
+  100% {
+    transform: rotate(-1.8deg);
+  }
+  50% {
+    transform: rotate(1.8deg);
+  }
+}
+
+/* scarves flap from the end tied at the neck */
+#stage .scarf {
+  transform-origin: 100% 0%;
+  animation: flutter 1.8s ease-in-out infinite;
+}
+#stage .scarf-r {
+  transform-origin: 0% 0%;
+  animation: flutter-r 1.8s ease-in-out infinite;
+}
+@keyframes flutter {
+  50% {
+    transform: rotate(7deg) scaleX(1.06);
+  }
+}
+@keyframes flutter-r {
+  50% {
+    transform: rotate(-7deg) scaleX(1.06);
+  }
+}
+
+#stage .tail {
+  transform-origin: 0% 100%;
+  animation: tail 3s ease-in-out infinite;
+}
+@keyframes tail {
+  50% {
+    transform: rotate(-9deg);
+  }
+}
+
+#stage .feather {
+  transform-origin: 0% 100%;
+  animation: tail 2.6s ease-in-out infinite;
+}
+
+#stage .pennant {
+  transform-origin: 0% 50%;
+  animation: pennant 1.6s ease-in-out infinite;
+}
+@keyframes pennant {
+  50% {
+    transform: scaleX(0.85) skewY(4deg);
+  }
+}
+
+#stage .smoke {
+  transform-origin: 50% 50%;
+  animation: smoke 4s ease-out infinite;
+  opacity: 0;
+}
+@keyframes smoke {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.6);
+  }
+  20% {
+    opacity: 0.6;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-20px) scale(1.5);
+  }
+}
+
+#stage .rain path {
+  animation: rain 1.1s linear infinite;
+}
+@keyframes rain {
+  from {
+    transform: translateY(-2px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(10px);
+    opacity: 0;
+  }
+}
+
+/* the busy man's camera flashes now and then */
+#stage .flash {
+  animation: flash 2.8s ease-in-out infinite;
+  opacity: 0;
+}
+@keyframes flash {
+  0%,
+  86%,
+  100% {
+    opacity: 0;
+  }
+  90% {
+    opacity: 1;
+  }
+}
+
+#stage .shoot {
+  animation: shoot 9s linear infinite;
+  opacity: 0;
+}
+@keyframes shoot {
+  0%,
+  80% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  82% {
+    opacity: 1;
+  }
+  92%,
+  100% {
+    opacity: 0;
+    transform: translate(-110px, 42px);
+  }
+}
+
+/* --- the sky: it turns slowly overhead, and far-off things drift --- */
+
+#stage .sky-turn {
+  transform-box: view-box;
+  transform-origin: 200px 420px;
+  animation: sky-turn 140s ease-in-out infinite alternate;
+}
+@keyframes sky-turn {
+  from {
+    transform: rotate(-3deg);
+  }
+  to {
+    transform: rotate(3deg);
+  }
+}
+
+#stage .nebula {
+  animation: nebula 22s ease-in-out infinite alternate;
+}
+@keyframes nebula {
+  from {
+    opacity: 0.6;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+#stage .drift {
+  animation: drift 90s ease-in-out infinite alternate;
+}
+#stage .drift.slow {
+  animation-duration: 140s;
+}
+@keyframes drift {
+  to {
+    transform: translate(-26px, 6px);
+  }
+}
+
+/* each place's sky fades in when you arrive */
+#stage .fade-in {
+  animation: fade-in 2.4s ease-out;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* the rose's sunset: the sun sinks behind the planet and the sky warms, then night again */
+#stage .sun {
+  animation: sun 64s ease-in-out infinite;
+}
+@keyframes sun {
+  0% {
+    transform: translate(0, -30px);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  72% {
+    transform: translate(0, 95px);
+    opacity: 1;
+  }
+  80%,
+  100% {
+    transform: translate(0, 95px);
+    opacity: 0;
+  }
+}
+#stage .dusk {
+  opacity: 0.4;
+  animation: dusk 64s ease-in-out infinite;
+}
+@keyframes dusk {
+  0%,
+  35% {
+    opacity: 0;
+  }
+  68% {
+    opacity: 1;
+  }
+  88%,
+  100% {
+    opacity: 0;
+  }
+}
+
+#stage .cloud {
+  animation: cloud 48s ease-in-out infinite alternate;
+}
+@keyframes cloud {
+  from {
+    transform: translateX(-24px);
+  }
+  to {
+    transform: translateX(24px);
+  }
+}
+
+#stage .aurora {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: aurora 13s ease-in-out infinite alternate;
+}
+@keyframes aurora {
+  from {
+    transform: translateX(-14px) skewX(-8deg) scaleY(0.9);
+    opacity: 0.55;
+  }
+  to {
+    transform: translateX(14px) skewX(8deg) scaleY(1.1);
+    opacity: 1;
+  }
+}
+
+#stage .pulse,
+#stage .atmo {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: pulse 7s ease-in-out infinite alternate;
+}
+@keyframes pulse {
+  from {
+    opacity: 0.75;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+#stage .atmo {
+  animation-duration: 9s;
+}
+
+#stage .rays {
+  transform-box: view-box;
+  transform-origin: 200px -30px;
+  animation: rays 30s ease-in-out infinite alternate;
+}
+@keyframes rays {
+  from {
+    transform: rotate(-6deg);
+  }
+  to {
+    transform: rotate(6deg);
+  }
+}
+
+/* --- things in the air (made in game.js, each with its own path in custom properties) --- */
+
+#stage .float {
+  opacity: 0;
+  animation: float 10s ease-in-out infinite;
+}
+@keyframes float {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  15%,
+  85% {
+    opacity: var(--o);
+  }
+  50% {
+    transform: translate(var(--x1), var(--y1));
+  }
+  100% {
+    transform: translate(var(--x2), var(--y2));
+    opacity: 0;
+  }
+}
+
+/* rain and blowing sand: straight, steady lines */
+#stage .streak {
+  opacity: 0;
+  animation: streak 1s linear infinite;
+}
+@keyframes streak {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  8%,
+  88% {
+    opacity: var(--o);
+  }
+  100% {
+    transform: translate(var(--x2), var(--y2));
+    opacity: 0;
+  }
+}
+
+/* the king's gold flakes turn over as they fall */
+#stage .tumble {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: tumble 9s linear infinite;
+}
+@keyframes tumble {
+  0% {
+    transform: translate(0, 0) rotate(0);
+    opacity: 0;
+  }
+  12%,
+  85% {
+    opacity: var(--o);
+  }
+  100% {
+    transform: translate(var(--x2), var(--y2)) rotate(var(--r));
+    opacity: 0;
+  }
+}
+
+#stage .blink {
+  animation: blink 2.6s ease-in-out infinite;
+}
+@keyframes blink {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  45%,
+  60% {
+    opacity: 1;
+  }
+}
+
+#stage .beam {
+  opacity: 0.15;
+  animation: beam 9s ease-in-out infinite;
+}
+@keyframes beam {
+  0%,
+  100% {
+    opacity: 0.05;
+    transform: translateX(-8px);
+  }
+  50% {
+    opacity: 0.28;
+    transform: translateX(8px);
+  }
+}
+
+#stage .flicker {
+  animation: flicker 4s linear infinite;
+}
+@keyframes flicker {
+  0%,
+  18%,
+  22%,
+  60%,
+  64%,
+  100% {
+    opacity: 1;
+  }
+  20% {
+    opacity: 0.55;
+  }
+  62% {
+    opacity: 0.75;
+  }
+  80% {
+    opacity: 0.9;
+  }
+}
+
+#stage .wing {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: wing 0.18s ease-in-out infinite alternate;
+}
+@keyframes wing {
+  to {
+    transform: scaleX(0.4);
+  }
+}
+
+/* the petal that falls during the sad one's visit */
+#stage .petal-fall {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: petal-fall 4.5s ease-in-out both;
+}
+@keyframes petal-fall {
+  0% {
+    transform: translate(-17px, -56px) rotate(-60deg);
+  }
+  30% {
+    transform: translate(-3px, -40px) rotate(25deg);
+  }
+  65% {
+    transform: translate(7px, -18px) rotate(-20deg);
+  }
+  100% {
+    transform: translate(0, 0) rotate(0);
+  }
+}
+
+/* --- touching the picture (game.js) --- */
+
+#stage {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#stage .poke {
+  transition: filter 0.25s;
+}
+#stage .poke:hover {
+  filter: brightness(1.12) drop-shadow(0 0 3px rgb(255 240 200 / 0.5));
+}
+
+#stage .pokebody.boing {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: boing 0.6s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes boing {
+  0% {
+    transform: scale(1, 1);
+  }
+  25% {
+    transform: scale(1.08, 0.9);
+  }
+  55% {
+    transform: scale(0.95, 1.07) translateY(-2px);
+  }
+  100% {
+    transform: scale(1, 1);
+  }
+}
+
+#stage .glyph {
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 11px;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: rgb(20 16 50 / 0.5);
+  stroke-width: 2px;
+  animation: glyph 1.5s ease-out forwards;
+}
+@keyframes glyph {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+
+#stage .spark {
+  animation: spark 1.1s ease-out forwards;
+}
+@keyframes spark {
+  0% {
+    transform: translate(0, 0) scale(0.4);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--x2), var(--y2)) scale(1);
+    opacity: 0;
+  }
+}
+
+#stage .puff {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  opacity: 0;
+  animation: puff 1.8s ease-out forwards;
+}
+@keyframes puff {
+  0% {
+    opacity: 0.85;
+    transform: translateY(0) scale(0.5);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-26px) scale(2);
+  }
+}
+
+#stage .flash-burst {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: flash-burst 0.8s ease-out forwards;
+}
+@keyframes flash-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+}
+
+#stage .jolt .flicker {
+  animation: jolt 0.9s steps(6) !important;
+}
+@keyframes jolt {
+  0%,
+  33%,
+  66% {
+    opacity: 0.2;
+  }
+  16%,
+  50%,
+  100% {
+    opacity: 1;
+  }
+}
+
+#stage .ripple {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: ripple 1.1s ease-out forwards;
+}
+@keyframes ripple {
+  0% {
+    opacity: 0.8;
+    transform: scale(0.3);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+
+#stage .hint {
+  font-family: "Fraunces", Georgia, serif;
+  font-style: italic;
+  font-size: 8.5px;
+  fill: #f6efdf;
+  opacity: 0;
+  animation: hint 6.5s ease-in-out 1.5s forwards;
+}
+@keyframes hint {
+  15%,
+  80% {
+    opacity: 0.75;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* characters blink now and then (each with its own timing, set in game.js) */
+#stage .eyes {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: blink-eyes 5s infinite;
+}
+@keyframes blink-eyes {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #stage .hint,
+  #stage .glyph {
+    opacity: 0.75;
+  }
+  #stage * {
+    animation: none !important;
+  }
+  #stage .smoke,
+  #stage .shoot,
+  #stage .float,
+  #stage .streak,
+  #stage .tumble {
+    opacity: 0.5;
+  }
+  #stage .flash,
+  #stage .sun {
+    opacity: 0;
+  }
+}
+
+#log {
+  padding: 18px 22px 6px;
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+#log p {
+  margin: 0 0 12px;
+}
+
+.narration {
+  font-style: italic;
+  font-variation-settings: "SOFT" 100, "WONK" 1;
+  color: var(--muted);
+}
+
+.who {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 650;
+  font-variation-settings: "SOFT" 100;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--rose);
+}
+
+.speech {
+  padding-left: 12px;
+  border-left: 3px solid var(--rose);
+}
+
+.you {
+  padding-right: 12px;
+  border-right: 3px solid var(--gold);
+  text-align: right;
+}
+.you .who {
+  color: #a77a1f;
+}
+
+.thought {
+  font-style: italic;
+  font-variation-settings: "SOFT" 100, "WONK" 1;
+  text-align: right;
+  color: #8a6d2f;
+}
+
+.typing {
+  opacity: 0.6;
+}
+
+/* the line being read aloud (voice.js) */
+#log p {
+  transition: background-color 0.4s;
+  border-radius: 6px;
+}
+#log p.reading {
+  background-color: rgb(232 176 75 / 0.14);
+}
+#log {
+  cursor: default;
+}
+
+.care {
+  background: #efe5cc;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 0.9rem;
+}
+
+#controls {
+  padding: 8px 22px 22px;
+  border-top: 1px solid var(--line);
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+button {
+  font: inherit;
+  font-size: 1rem;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--ink);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+button:hover,
+button:focus-visible {
+  background: var(--ink);
+  color: var(--paper);
+}
+button.primary {
+  background: var(--ink);
+  color: var(--paper);
+}
+button.primary:hover,
+button.primary:focus-visible {
+  background: var(--rose);
+  border-color: var(--rose);
+}
+
+textarea {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgb(255 253 247 / 0.75);
+  color: var(--ink);
+  resize: vertical;
+}
+/* ideas for what to say (written-lines.js): tapping one fills the box */
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+button.chip {
+  font-size: 0.82rem;
+  font-style: italic;
+  padding: 4px 12px;
+  border: 1px dashed rgb(43 42 51 / 0.35);
+  background: rgb(255 253 247 / 0.6);
+  color: var(--muted);
+}
+button.chip:hover,
+button.chip:focus-visible {
+  background: var(--paper);
+  border-style: solid;
+  border-color: var(--gold);
+  color: var(--ink);
+}
+
+textarea.needed {
+  border-color: var(--rose);
+}
+
+.thoughts {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+
+#support {
+  max-width: 640px;
+  margin: 14px auto 0;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: #fff7e6;
+  color: var(--ink);
+  font-size: 0.95rem;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+#support[hidden] {
+  display: none;
+}
+#support p {
+  margin: 0;
+}
+
+footer {
+  margin-top: 14px;
+  font-size: 0.8rem;
+  color: #9aa1c4;
+  text-align: center;
+}
+
+@media (max-width: 520px) {
+  body {
+    font-size: 16.5px;
+  }
+  #log,
+  #controls {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}

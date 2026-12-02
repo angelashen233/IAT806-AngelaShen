@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Little Traveler</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..800,0..100,0..1;1,9..144,300..800,0..100,0..1&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/style.css" />
+
+    <!-- Where the model runs: keep ONE of these three lines, and comment out the other two. -->
+    <script src="js/models/openrouter.js"></script>
+    <!-- <script src="js/models/ollama.js"></script> -->
+    <!-- <script type="module" src="js/models/webllm.js"></script> -->
+
+    <script src="js/backdrop.js" defer></script>
+    <script src="js/audio.js" defer></script>
+    <script src="js/voice.js" defer></script>
+    <script src="js/written-lines.js" defer></script>
+    <script src="js/prompt.js" defer></script>
+    <script src="js/game.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <h1>Little Traveler</h1>
+      <div class="header-tools">
+        <span id="ai-status" class="status" title="Whether the characters are speaking with AI or from written lines"></span>
+        <button type="button" id="voice-toggle" class="sound" aria-pressed="true" title="Read the story out loud">🗣 Voice on</button>
+        <button type="button" id="sound-toggle" class="sound" aria-pressed="true" title="Music and ambient sound">♪ Sound on</button>
+      </div>
+    </header>
+
+    <!-- Which model the characters use. The key box only shows for OpenRouter. -->
+    <section class="model-bar" aria-label="The AI model">
+      <span id="model-name"></span>
+      <label id="key-label" hidden>
+        OpenRouter key
+        <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your key (sk-or-…)" />
+      </label>
+      <span id="model-status" aria-live="polite"></span>
+    </section>
+
+    <main>
+      <!-- the little planet and whoever is on it, redrawn for each scene -->
+      <svg id="stage" viewBox="0 0 400 230" role="img" aria-label="A small planet"></svg>
+
+      <!-- how the character feels, from the model's answer -->
+      <p id="mood" aria-live="polite"></p>
+
+      <!-- the story so far -->
+      <div id="log" aria-live="polite"></div>
+
+      <!-- buttons and the text box for what you say or think -->
+      <div id="controls"></div>
+    </main>
+
+    <aside id="support" hidden>
+      <p>
+        If thoughts like these are close to you, you don't have to carry them alone.
+        In Canada, call or text <strong>9-8-8</strong>, any time. Elsewhere, find a line near you at
+        <a href="https://findahelpline.com" target="_blank" rel="noopener">findahelpline.com</a>.
+      </p>
+      <button type="button" id="support-close">Close</button>
+    </aside>
+
+    <!-- Lab 09 notes: how the model runs, the prompt, and what I learned -->
+    <section class="notes">
+      <h2>About this app</h2>
+      <p>
+        You meet the characters from a story inspired by <cite>The Little Prince</cite>. Each one is played by a
+        language model, which answers with a line to say and a mood. The mood changes the character's face, the
+        colours of the scene, and how some scenes end. The ending counts how many characters you left feeling better.
+      </p>
+
+      <h3>How the model runs</h3>
+      <!-- TODO: say which way you handed it in with, and which model -->
+      <p class="todo">
+        <em>Which way you ran the model (OpenRouter, Ollama or WebLLM) and which model. The page is set up for
+        OpenRouter with <code>nvidia/nemotron-3.5-super-vl:free</code>.</em>
+      </p>
+
+      <h3>My prompt</h3>
+      <p>
+        Each character's prompt is built in <code>js/prompt.js</code> from <code>characters/world.md</code> (the rules
+        every character shares), that character's own file, facts about the player, the whole conversation so far,
+        and the format to answer in. Here is the real prompt for the fox, after the player's first line:
+      </p>
+      <pre id="prompt-example">(The example appears here when the page is opened with Live Server or on GitHub Pages.)</pre>
+
+      <h3>What I learned</h3>
+      <!-- TODO: write this yourself -->
+      <p class="todo">
+        <em>Write two or three sentences: what worked, what surprised you, and how Ollama or WebLLM felt compared to
+        OpenRouter.</em>
+      </p>
+    </section>
+
+    <footer>
+      Inspired by <cite>The Little Prince</cite> by Antoine de Saint-Exupéry. The story and dialogue here are original.
+    </footer>
+  </body>
+</html>

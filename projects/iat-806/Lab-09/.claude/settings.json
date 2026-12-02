@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell($m = \\(Invoke-RestMethod https://openrouter.ai/api/v1/models\\).data.id; \"total $\\($m.Count\\)\"; \"exact match: $\\($m -contains 'nvidia/nemotron-3.5-super-vl:free'\\)\"; $m | Where-Object { $_ -match 'nemotron' -or $_ -match ':free$' }; \"--- ollama\"; try { \\(Invoke-RestMethod http://localhost:11434/api/tags -TimeoutSec 5\\).models.name } catch { \"not reachable: $\\($_.Exception.Message\\)\" })"
+    ]
+  }
+}
