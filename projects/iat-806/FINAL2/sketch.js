@@ -3,7 +3,7 @@
 // butterfly that lands on them and pours in a layer of sand. They talk with you, get their energy back,
 // and in the end they get up and walk off into the day. The butterflies stay for the next visitor to find.
 //
-// Landscape.js: the view. Sitter.js: the person. Butterfly.js: one answer. Garden.js: saves the answers.
+// Landscape.js: the view. Tree.js: the trees and the wind. Sitter.js: the person. Butterfly.js: one answer. Garden.js: saves the answers.
 // Replies.js: what the person says back.
 // moments (below): practising what to say. findings: the research, in general terms. The page's words about it are in index.html.
 
@@ -144,6 +144,7 @@ function canvasHeight() {
 }
 
 function windowResized() {
+  if (!el("reading").classList.contains("in-list")) openButterfly(null);
   resizeCanvas(el("sketch-holder").clientWidth, canvasHeight());
   landscape.paint(morning());
   placeWords();
@@ -225,15 +226,34 @@ function clearForm() {
   el("care").hidden = true;
 }
 
-function openButterfly(butterfly) {
+// Shows what someone shared, right where it was clicked: beside the butterfly in the drawing,
+// or under its button in the list.
+function openButterfly(butterfly, inList = false) {
   chosen = butterfly;
-  el("reading").hidden = !butterfly;
+  let reading = el("reading");
+  reading.hidden = !butterfly;
+  reading.classList.toggle("in-list", inList);
+  for (let button of el("list").querySelectorAll("[data-id]")) {
+    button.setAttribute("aria-expanded", inList && !!butterfly && button.dataset.id === butterfly.entry.id);
+  }
   if (!butterfly) return;
   for (let part of ["life", "inspires"]) {
     el("reading-" + part).textContent = butterfly.entry[part] || "";
     el("reading-" + part + "-box").hidden = !butterfly.entry[part];
   }
+  if (inList) {
+    reading.style.left = reading.style.top = "";
+    el("list").querySelector(`[data-id="${butterfly.entry.id}"]`).after(reading);
+    return;
+  }
+  el("sketch-holder").after(reading);
+  let gap = butterfly.size() * 1.6;
+  let below = butterfly.y + gap;
+  let fits = below + reading.offsetHeight < height;
+  reading.style.left = constrain(butterfly.x - reading.offsetWidth / 2, 0, max(0, width - reading.offsetWidth)) + "px";
+  reading.style.top = (fits ? below : max(0, butterfly.y - gap - reading.offsetHeight)) + "px";
 }
+
 
 function openFinding(name) {
   let finding = findings[name];
@@ -292,6 +312,30 @@ function showMoment(number) {
   );
 }
 
+// the same butterflies as buttons, for keyboards and screen readers
+function updateList() {
+  let ids = butterflies.map((butterfly) => butterfly.entry.id).join();
+  if (ids === el("list").dataset.ids) return;
+  el("list").dataset.ids = ids;
+  let wasOpen = el("reading").classList.contains("in-list") ? chosen : null;
+  el("sketch-holder").after(el("reading")); // keep it safe while the buttons are made again
+  el("list").replaceChildren(
+    ...butterflies.map((butterfly, i) => {
+      let button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "Butterfly " + (i + 1);
+      button.dataset.id = butterfly.entry.id;
+      button.setAttribute("aria-expanded", "false");
+      button.addEventListener("click", () => {
+        let open = button.getAttribute("aria-expanded") === "true";
+        openButterfly(open ? null : butterfly, !open);
+      });
+      return button;
+    }),
+  );
+  if (wasOpen) openButterfly(wasOpen, true);
+}
+
 function updatePage() {
   let n = butterflies.length;
   let message = n === 0 ? "No butterflies yet. Yours would be the first." : n === 1 ? "1 butterfly in the meadow. Click it to read what someone shared." : n + " butterflies in the meadow. Click one to read what someone shared.";
@@ -300,16 +344,7 @@ function updatePage() {
   if (n % sitter.toFill > 0) message += " The one resting has " + (n % sitter.toFill) + " of " + sitter.toFill + " layers of sand.";
   if (!garden.working) message += " (This browser isn't saving, so use Save before you close the page.)";
   el("count").textContent = message;
-  // the same butterflies as buttons, for keyboards and screen readers
-  el("list").replaceChildren(
-    ...butterflies.map((butterfly, i) => {
-      let button = document.createElement("button");
-      button.type = "button";
-      button.textContent = "Butterfly " + (i + 1);
-      button.addEventListener("click", () => openButterfly(butterfly));
-      return button;
-    }),
-  );
+  updateList();
   el("save").disabled = el("clear").disabled = n === 0;
 }
 
@@ -355,7 +390,11 @@ function setUpPage() {
   }
   el("finding-close").addEventListener("click", () => openFinding(null));
 
-  el("reading-close").addEventListener("click", () => openButterfly(null));
+  el("reading-close").addEventListener("click", () => {
+    let button = el("list").querySelector('[aria-expanded="true"]');
+    openButterfly(null);
+    if (button) button.focus();
+  });
   el("reading-remove").addEventListener("click", () => {
     if (!chosen || !confirm("Remove this butterfly, and what was shared with it?")) return;
     garden.remove(chosen.entry.id);

@@ -110,11 +110,13 @@ main button:disabled {
 
 .picture {
   position: relative;
+  margin-top: -36px; /* the top of the drawing is empty paper */
 }
 
 #form {
   max-width: 30rem;
-  margin: 0 auto 8px;
+  margin: 0 auto;
+  padding-top: clamp(32px, 7vh, 64px); /* room above the question */
   text-align: center;
   color: #101014;
 }
@@ -182,13 +184,22 @@ main button:disabled {
 #reading {
   position: absolute;
   z-index: 2;
-  top: 18px;
-  right: 18px;
-  width: min(24rem, calc(100% - 36px));
+  width: min(22rem, 100%);
   padding: 16px 20px 18px;
   border: 3px solid #101014;
   border-radius: 255px 18px 225px 18px / 18px 225px 18px 255px;
   background: #fdfdfb;
+}
+
+/* opened from the list: it unfolds under its button */
+#reading.in-list {
+  position: static;
+  flex-basis: 100%;
+  width: 100%;
+}
+
+#list button[aria-expanded="true"]:not(:hover) {
+  background: #ffe9a8;
 }
 
 #reading h3 {
@@ -295,6 +306,7 @@ cite {
   text-align: center;
   color: #101014;
   text-shadow: 0 0 3px #fdfdfb, 0 0 3px #fdfdfb, 0 0 5px #fdfdfb, 0 0 5px #fdfdfb, 0 0 8px #fdfdfb, 0 0 8px #fdfdfb; /* stands out from the lines behind */
+  background: radial-gradient(closest-side, rgb(253 253 251 / 0.85) 55%, transparent);
   pointer-events: none; /* butterflies behind it can still be clicked */
 }
 
