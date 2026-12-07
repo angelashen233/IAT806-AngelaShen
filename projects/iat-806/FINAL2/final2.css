@@ -387,6 +387,100 @@ cite {
   }
 }
 
+/* --- reading their diaries ------------------------------------------ */
+
+#passage {
+  padding: 18px 20px;
+  border: 2px solid #101014;
+  border-radius: 255px 18px 225px 18px / 18px 225px 18px 255px;
+  background: #fdfdfb;
+}
+
+#passage-who {
+  margin: 0;
+  font-size: 1.25rem;
+  outline: none;
+}
+
+#passage-date {
+  margin: 0 0 10px;
+  color: #5c5c62;
+}
+
+/* each sentence is a button, but reads like a line of the diary */
+main #passage-text button.line {
+  display: inline;
+  padding: 1px 2px;
+  font-size: 1.1rem;
+  line-height: 1.7;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+}
+
+main #passage-text button.line:hover,
+main #passage-text button.line:focus-visible {
+  color: #101014;
+  background: #ffe9a8;
+}
+
+#passage-text button.disagreed {
+  text-decoration: underline wavy #3d5a99;
+  text-underline-offset: 4px;
+}
+
+#passage-text .count {
+  font-size: 0.75rem;
+  color: #3d5a99;
+  white-space: nowrap;
+}
+
+#passage-source {
+  margin-top: 12px;
+  color: #5c5c62;
+  font-style: italic;
+}
+
+#disagree {
+  margin: 14px 0;
+  padding: 14px 16px;
+  border-left: 4px solid #3d5a99;
+  background: #f3f6fc;
+}
+
+#disagree p {
+  margin: 0 0 6px;
+}
+
+#disagree-line {
+  font-size: 1.05rem;
+}
+
+#disagree-text {
+  display: block;
+  width: 100%;
+  margin: 6px 0 10px;
+  padding: 8px;
+  font: inherit;
+  border: 2px solid #101014;
+  border-radius: 6px;
+  background: #fdfdfb;
+}
+
+#disagree-others li {
+  margin-bottom: 6px;
+}
+
+#passage .row {
+  align-items: center;
+  justify-content: space-between;
+}
+
+#readings-close {
+  margin-top: 8px;
+}
+
 /* --- getting to know them ------------------------------------------ */
 
 #know {

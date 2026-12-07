@@ -389,6 +389,7 @@ function setUpPage() {
 
   showMoment(0);
   setUpDiary();
+  Readings.setUp(); // real diaries, and what visitors disagree with (Readings.js)
   el("practice-next").addEventListener("click", () => {
     showMoment(moment === moments.length ? 0 : moment + 1);
     el("practice-says").focus();

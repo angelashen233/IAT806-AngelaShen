@@ -25,6 +25,8 @@
     <script src="Butterfly.js"></script>
     <script src="Replies.js"></script>
     <script src="Diary.js"></script>
+    <script src="diaries-data.js"></script>
+    <script src="Readings.js"></script>
     <script src="Music.js" defer></script>
     <script src="Speak.js" defer></script>
     <script src="sketch.js"></script>
@@ -46,8 +48,9 @@
       <h2 id="warning-title">Before you come in</h2>
       <p>
         <strong>Trigger warning:</strong> this project is about staying alive, and parts of it talk about
-        <strong>suicide</strong>. Those parts describe research in general terms. There are no methods, no images of
-        harm, and nobody's private words.
+        <strong>suicide</strong>. Those parts describe research in general terms. One part, which you have to open
+        yourself, has short passages from the published diaries of people who died by suicide. There are no methods,
+        no last words, and no images of harm.
       </p>
       <p>
         You can leave at any time. You can also skip the research and only see the view, the question and the
@@ -213,6 +216,69 @@
           <button type="button" id="finding-close">Close</button>
         </article>
 
+        </details>
+
+        <!-- real diaries (Readings.js, diaries-data.js): only after a second choice to read them -->
+        <details>
+          <summary>Read their diaries</summary>
+          <p>
+            These are short passages from the published diaries of people who died by suicide. They show how they
+            were thinking and feeling, at times when the thoughts sounded certain. There are no last words here, and
+            nothing about how they died.
+          </p>
+          <p>
+            If a line sounds wrong to you, press it, and say what you'd say back. You aren't arguing with them.
+            You're answering the thought, the way a friend might have. Other visitors' answers stay with the line.
+          </p>
+          <p class="help small">
+            If these words feel close to your own right now, please stop here and reach out: in Canada,
+            <strong>call or text 9-8-8</strong>, any time. Elsewhere:
+            <a href="https://findahelpline.com" target="_blank" rel="noopener">findahelpline.com</a>.
+          </p>
+          <div id="readings-gate" class="row">
+            <button type="button" id="readings-open">I'd like to read them</button>
+          </div>
+
+          <div id="readings" hidden>
+            <p id="readings-empty" class="small" hidden>No passages have been added yet.</p>
+            <article id="passage">
+              <h3 id="passage-who" tabindex="-1"></h3>
+              <p id="passage-date" class="small"></p>
+              <div id="passage-text"></div>
+              <p id="passage-source" class="small"></p>
+
+              <section id="disagree" hidden>
+                <p class="small">You disagree with:</p>
+                <p id="disagree-line"></p>
+                <label for="disagree-text" class="small">What would you say back to this thought? (You can leave it empty.)</label>
+                <textarea id="disagree-text" rows="2" maxlength="240"></textarea>
+                <p id="disagree-help" class="help small" tabindex="-1" hidden>
+                  Thank you for writing that. You don't have to carry it alone. In Canada, call or text
+                  <strong>9-8-8</strong>, any time. If you're in danger right now, call <strong>9-1-1</strong>. Your words
+                  weren't saved.
+                </p>
+                <div class="row">
+                  <button type="button" id="disagree-save">I disagree</button>
+                  <button type="button" id="disagree-cancel">Cancel</button>
+                </div>
+                <div id="disagree-others-box" hidden>
+                  <p class="small">What others said back:</p>
+                  <ul id="disagree-others"></ul>
+                </div>
+              </section>
+
+              <p id="readings-thanks" class="small" aria-live="polite"></p>
+              <div class="row">
+                <button type="button" id="passage-back">&larr; Earlier</button>
+                <span id="passage-where" class="small"></span>
+                <button type="button" id="passage-next">Next &rarr;</button>
+              </div>
+            </article>
+            <p class="help small">
+              You matter, and help is there. In Canada, <strong>call or text 9-8-8</strong>, any time.
+            </p>
+            <button type="button" id="readings-close">Close the diaries</button>
+          </div>
         </details>
 
         <details>
