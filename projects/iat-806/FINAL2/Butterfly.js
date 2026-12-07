@@ -4,16 +4,120 @@
 const INK_HSB = [240, 20, 8]; // the same black as the other lines
 const WING_SIZE = 24; // the size the watercolour on the wings is painted at: as big as a butterfly gets
 
-// The varieties. Each has the outline of one upper and one lower wing, and a pattern.
-// They're drawn from imagination, loosely after real ones.
+// Wing shapes: the outline of one upper and one lower wing, with the body at (0, 0).
+const SHAPES = {
+  swallowtail: { upper: [[0, -0.1], [0.45, -1.05], [1.3, -1.1], [1.05, -0.3], [0.3, 0.05]], lower: [[0.05, 0], [0.85, 0], [0.8, 0.6], [0.72, 1.5], [0.55, 1.45], [0.45, 0.75], [0.05, 0.5]] },
+  round: { upper: [[0, -0.1], [0.55, -1.05], [1.4, -0.95], [1.15, -0.1], [0.2, 0.08]], lower: [[0.05, 0], [1, 0.05], [0.95, 0.75], [0.4, 0.95], [0.03, 0.45]] },
+  small: { upper: [[0, 0], [0.15, -0.85], [0.8, -1.05], [1.15, -0.5], [0.75, 0.05]], lower: [[0.05, 0], [0.8, -0.02], [0.85, 0.6], [0.35, 0.75]] },
+  long: { upper: [[0, -0.12], [0.75, -1], [1.5, -0.85], [1.4, -0.25], [0.2, 0.08]], lower: [[0.05, 0], [0.95, 0], [0.85, 0.6], [0.3, 0.7], [0.03, 0.4]] },
+  scalloped: { upper: [[0, -0.1], [0.35, -1.1], [0.75, -0.95], [1.3, -1.05], [1.1, -0.55], [1.3, -0.15], [0.2, 0.05]], lower: [[0.05, 0], [1.05, 0.05], [0.85, 0.4], [1, 0.75], [0.45, 1], [0.03, 0.45]] },
+  broad: { upper: [[0, -0.1], [0.4, -1], [1.25, -1.05], [1.3, -0.4], [0.9, 0], [0.2, 0.06]], lower: [[0.05, 0], [0.95, 0], [1.05, 0.55], [0.65, 0.95], [0.05, 0.5]] },
+};
+
+// The butterflies are eight that live in British Columbia, simplified: their real colours and the main
+// marks on their wings, drawn in the same bold line as everything else.
+// upper, lower: the colour of each wing. sand: the colour of the sand it pours, as [hue, saturation, brightness].
+// Marks, in the wing's own size (1 is the length of a wing). "Round the edge" is t, from 0 to 1 round the outline;
+// "in" is how far from the middle of the wing towards the edge, 0 to 1:
+//   ["border", colour, width]                   a band along the edge, inside the line
+//   ["stripes", colour, [t…], from, to, width]  lines from the edge towards the middle
+//   ["spots", colour, [t…], in, size]
+//   ["band", colour, [t, in], [t, in], width]   a band across the wing
+//   ["tip", colour, t, size]                    a patch of colour at one place on the edge
+const INK_RGB = [16, 16, 20];
 const KINDS = [
-  { name: "swallowtail", pattern: "stripes", upper: [[0, -0.1], [0.45, -1.05], [1.3, -1.1], [1.05, -0.3], [0.3, 0.05]], lower: [[0.05, 0], [0.85, 0], [0.8, 0.6], [0.72, 1.5], [0.55, 1.45], [0.45, 0.75], [0.05, 0.5]] },
-  { name: "monarch", pattern: "veins", upper: [[0, -0.1], [0.55, -1.05], [1.4, -0.95], [1.15, -0.1], [0.2, 0.08]], lower: [[0.05, 0], [1, 0.05], [0.95, 0.75], [0.4, 0.95], [0.03, 0.45]] },
-  { name: "little blue", pattern: "dots", upper: [[0, 0], [0.15, -0.85], [0.8, -1.05], [1.15, -0.5], [0.75, 0.05]], lower: [[0.05, 0], [0.8, -0.02], [0.85, 0.6], [0.35, 0.75]] },
-  { name: "longwing", pattern: "band", upper: [[0, -0.12], [0.85, -0.95], [1.75, -0.8], [1.6, -0.25], [0.2, 0.08]], lower: [[0.05, 0], [0.95, 0], [0.8, 0.5], [0.1, 0.5]] },
-  { name: "comma", pattern: "dots", upper: [[0, -0.1], [0.35, -1.1], [0.75, -0.75], [1.25, -1.05], [1, -0.5], [1.25, -0.1], [0.2, 0.05]], lower: [[0.05, 0], [1.05, 0.05], [0.65, 0.35], [1, 0.75], [0.45, 1], [0.03, 0.45]] },
-  { name: "peacock", pattern: "eyes", upper: [[0, -0.1], [0.4, -1], [1.25, -1.05], [1.3, -0.4], [0.9, 0], [0.2, 0.06]], lower: [[0.05, 0], [0.95, 0], [1.05, 0.55], [0.65, 0.95], [0.05, 0.5]] },
+  {
+    name: "western tiger swallowtail", latin: "Papilio rutulus", shape: "swallowtail", upper: [250, 212, 72], lower: [250, 212, 72], sand: [48, 62, 96],
+    marksUpper: [["stripes", INK_RGB, [0.3, 0.42, 0.54], 0.98, 0.3, 0.09], ["border", INK_RGB, 0.2]],
+    marksLower: [["border", INK_RGB, 0.24], ["spots", [96, 136, 224], [0.42, 0.52], 0.78, 0.13], ["spots", [240, 140, 60], [0.62], 0.82, 0.13]],
+  },
+  {
+    name: "pale swallowtail", latin: "Papilio eurymedon", shape: "swallowtail", upper: [244, 238, 214], lower: [244, 238, 214], sand: [45, 24, 96],
+    marksUpper: [["stripes", INK_RGB, [0.28, 0.4, 0.52], 0.98, 0.25, 0.13], ["border", INK_RGB, 0.24]],
+    marksLower: [["border", INK_RGB, 0.3], ["spots", [96, 136, 224], [0.45, 0.55], 0.75, 0.12]],
+  },
+  {
+    name: "mourning cloak", latin: "Nymphalis antiopa", shape: "scalloped", upper: [104, 54, 58], lower: [104, 54, 58], sand: [352, 48, 52],
+    marksUpper: [["border", [240, 216, 140], 0.2], ["spots", [110, 140, 232], [0.3, 0.4, 0.5, 0.6, 0.7, 0.8], 0.68, 0.08]],
+    marksLower: [["border", [240, 216, 140], 0.2], ["spots", [110, 140, 232], [0.3, 0.45, 0.6, 0.75], 0.66, 0.08]],
+  },
+  {
+    name: "Lorquin's admiral", latin: "Limenitis lorquini", shape: "round", upper: [50, 44, 46], lower: [50, 44, 46], sand: [18, 72, 92],
+    marksUpper: [["tip", [236, 128, 52], 0.42, 0.62], ["band", [246, 244, 236], [0.15, 0.5], [0.62, 0.55], 0.2]],
+    marksLower: [["band", [246, 244, 236], [0.05, 0.4], [0.5, 0.55], 0.22]],
+  },
+  {
+    name: "painted lady", latin: "Vanessa cardui", shape: "broad", upper: [242, 150, 80], lower: [242, 150, 80], sand: [26, 64, 96],
+    marksUpper: [["tip", INK_RGB, 0.4, 0.78], ["spots", [250, 250, 246], [0.36, 0.44], 0.86, 0.13], ["spots", INK_RGB, [0.62, 0.76], 0.45, 0.17]],
+    marksLower: [["spots", INK_RGB, [0.35, 0.45, 0.55, 0.65], 0.8, 0.1]],
+  },
+  {
+    name: "echo azure", latin: "Celastrina echo", shape: "small", upper: [150, 182, 240], lower: [172, 198, 244], sand: [218, 40, 95],
+    marksUpper: [["border", INK_RGB, 0.08]],
+    marksLower: [["border", INK_RGB, 0.07], ["spots", INK_RGB, [0.4, 0.55], 0.6, 0.06]],
+  },
+  {
+    name: "Clodius parnassian", latin: "Parnassius clodius", shape: "long", upper: [246, 246, 240], lower: [246, 246, 240], sand: [0, 58, 90],
+    marksUpper: [["spots", INK_RGB, [0.25, 0.45], 0.55, 0.17], ["border", [190, 196, 200], 0.1]],
+    marksLower: [["spots", [222, 60, 60], [0.4, 0.62], 0.55, 0.2], ["spots", INK_RGB, [0.4, 0.62], 0.55, 0.07]],
+  },
+  {
+    name: "Milbert's tortoiseshell", latin: "Aglais milberti", shape: "scalloped", upper: [76, 54, 46], lower: [76, 54, 46], sand: [32, 72, 94],
+    marksUpper: [["border", [244, 162, 60], 0.34], ["border", INK_RGB, 0.08], ["spots", [244, 162, 60], [0.12, 0.2], 0.5, 0.13]],
+    marksLower: [["border", [244, 162, 60], 0.34], ["border", INK_RGB, 0.08]],
+  },
 ];
+
+// Paints a wing's marks (see KINDS) on its picture, kept inside the wing. outline is at WING_SIZE.
+function paintMarks(pen, outline, marks) {
+  let n = outline.length;
+  let middle = [0, 1].map((i) => outline.reduce((sum, point) => sum + point[i], 0) / n);
+  // a place between the middle of the wing and a place round its edge
+  let toward = (t, k) => [0, 1].map((i) => middle[i] + (outline[Math.floor(t * n) % n][i] - middle[i]) * k);
+  let size = (part) => part * WING_SIZE;
+  pen.save();
+  trace(pen, outline);
+  pen.clip();
+  pen.globalAlpha = 0.92; // a little of the wash shows through, like paint
+  pen.lineCap = pen.lineJoin = "round";
+  for (let [kind, c, ...how] of marks) {
+    pen.fillStyle = pen.strokeStyle = rgb(c);
+    pen.beginPath();
+    if (kind === "border") {
+      pen.lineWidth = size(how[0]) * 2; // half of it is outside the wing, and clipped
+      trace(pen, outline);
+      pen.stroke();
+    } else if (kind === "stripes") {
+      let [where, from, to, wide] = how;
+      pen.lineWidth = size(wide);
+      for (let t of where) {
+        pen.moveTo(...toward(t, from));
+        pen.lineTo(...toward(t, to));
+      }
+      pen.stroke();
+    } else if (kind === "spots") {
+      let [where, out, r] = how;
+      for (let t of where) {
+        let [x, y] = toward(t, out);
+        pen.moveTo(x + size(r) / 2, y);
+        pen.arc(x, y, size(r) / 2, 0, Math.PI * 2);
+      }
+      pen.fill();
+    } else if (kind === "band") {
+      let [[t1, k1], [t2, k2], wide] = how;
+      pen.lineWidth = size(wide);
+      pen.moveTo(...toward(t1, k1));
+      pen.lineTo(...toward(t2, k2));
+      pen.stroke();
+    } else if (kind === "tip") {
+      let [t, r] = how;
+      let [x, y] = toward(t, 1);
+      pen.arc(x, y, size(r) / 2, 0, Math.PI * 2);
+      pen.fill();
+    }
+  }
+  pen.restore();
+}
 
 // rounds off the corners of an outline, the way a quick pen would
 function soften(points) {
@@ -31,10 +135,10 @@ class Butterfly {
   constructor(entry, isNew) {
     this.entry = entry;
     this.isNew = isNew;
-    this.kind = KINDS[(entry.spot || 0) % KINDS.length]; // each new one is a different variety from the last
-    let rough = (points) => soften(points.map(([x, y], i) => [x + (noise(entry.hue, i, x) - 0.5) * 0.16, y + (noise(entry.hue, i, y + 9) - 0.5) * 0.16]));
-    this.upper = rough(this.kind.upper);
-    this.lower = rough(this.kind.lower);
+    this.kind = KINDS[(entry.spot || 0) % KINDS.length]; // each new one is a different B.C. butterfly from the last
+    let rough = (points) => soften(points.map(([x, y], i) => [x + (noise(entry.hue, i, x) - 0.5) * 0.12, y + (noise(entry.hue, i, y + 9) - 0.5) * 0.12]));
+    this.upper = rough(SHAPES[this.kind.shape].upper);
+    this.lower = rough(SHAPES[this.kind.shape].lower);
     this.number = Number(entry.id.split("-")[1]) || 1; // always the same for this butterfly
     this.beat = this.number % 100;
     this.angle = ((this.number % 13) - 6) * 0.06;
@@ -79,7 +183,7 @@ class Butterfly {
 
     if (this.doing === "arriving" && !this.flying) {
       this.doing = "resting";
-      window.Music?.cue("land", this.entry.hue); // its colour chooses the note
+      window.Music?.cue("land", this.kind.sand[0]); // its colour chooses the note
     }
     if (this.doing === "resting") {
       this.rested += 1;
@@ -98,51 +202,37 @@ class Butterfly {
   // The watercolour for its wings, painted once at WING_SIZE, on paper so the lines behind don't show.
   // It's stretched as they open and close, and when the butterfly is smaller on its flower.
   paintWings() {
-    let h = this.entry.hue;
     let big = (outline) => outline.map(([x, y]) => [x * WING_SIZE, y * WING_SIZE]);
     let how = { spread: 1.6, layers: 18, grain: 0.35 };
+    let paint = (outline, c, marks, seed) => {
+      let sprite = washSprite(big(outline), c, { ...how, seed }, PAPER);
+      paintMarks(sprite.ctx, big(outline), marks);
+      return sprite;
+    };
     this.paint = {
-      upper: washSprite(big(this.upper), hsbToRgb(h, 56, 97), { ...how, seed: this.number }, PAPER),
-      lower: washSprite(big(this.lower), hsbToRgb((h + 28) % 360, 56, 97), { ...how, seed: this.number + 1 }, PAPER),
+      upper: paint(this.upper, this.kind.upper, this.kind.marksUpper, this.number),
+      lower: paint(this.lower, this.kind.lower, this.kind.marksLower, this.number + 1),
     };
   }
 
-  // one wing, then its pattern
-  wing(outline, s, hue, paint) {
+  // one wing: its paint, then the line round it
+  wing(outline, s, paint) {
     push();
     scale(s / WING_SIZE);
     showSprite(paint);
     pop();
-    stroke(...INK_HSB);
+    stroke(...INK_RGB);
     strokeWeight(2.2);
     noFill();
     beginShape();
     for (let [x, y] of outline) vertex(x * s, y * s);
     endShape(CLOSE);
+  }
 
-    let middle = [0, 1].map((n) => outline.reduce((sum, point) => sum + point[n], 0) / outline.length);
-    // a place between the middle of the wing and one of the points round its edge
-    let toEdge = (i, t) => [0, 1].map((n) => lerp(middle[n], outline[floor(i * outline.length) % outline.length][n], t) * s);
-    let pattern = this.kind.pattern;
-    strokeWeight(1.3);
-    if (pattern === "veins") for (let i of [0.25, 0.4, 0.55, 0.7]) line(0, 0, ...toEdge(i, 0.95));
-    if (pattern === "stripes") for (let i of [0.3, 0.42, 0.54]) line(...toEdge(i, 0.95), ...toEdge(i, 0.35));
-    noStroke();
-    if (pattern === "veins" || pattern === "dots") {
-      fill(...(pattern === "veins" ? [0, 0, 100] : INK_HSB));
-      for (let i of [0.22, 0.34, 0.46, 0.58, 0.7]) circle(...toEdge(i, 0.72), s * 0.13);
-    }
-    if (pattern === "band") {
-      stroke((hue + 180) % 360, 25, 100);
-      strokeWeight(s * 0.2);
-      line(...toEdge(0.28, 0.6), ...toEdge(0.8, 0.5));
-    }
-    if (pattern === "eyes") {
-      for (let [c, size] of [[[48, 60, 100], 0.52], [INK_HSB, 0.32], [[200, 40, 100], 0.13]]) {
-        fill(...c);
-        circle(middle[0] * 1.15 * s, middle[1] * 1.15 * s, size * s);
-      }
-    }
+  // "a western tiger swallowtail (Papilio rutulus)"
+  name() {
+    let a = /^[aeiou]/i.test(this.kind.name) ? "an " : "a ";
+    return a + this.kind.name + " (" + this.kind.latin + ")";
   }
 
   show(chosen) {
@@ -159,16 +249,14 @@ class Butterfly {
       fill(255, 244, 200, 90);
       circle(0, 0, s * 3.6);
     }
-    colorMode(HSB, 360, 100, 100, 100);
-    let h = this.entry.hue;
     for (let side of [-1, 1]) {
       push();
       scale(side * max(open, 0.12), 1);
-      this.wing(this.lower, s, (h + 28) % 360, this.paint.lower);
-      this.wing(this.upper, s, h, this.paint.upper);
+      this.wing(this.lower, s, this.paint.lower);
+      this.wing(this.upper, s, this.paint.upper);
       pop();
     }
-    stroke(...INK_HSB);
+    stroke(...INK_RGB);
     strokeWeight(s * 0.17);
     line(0, -s * 0.5, 0, s * 0.55);
     strokeWeight(2);

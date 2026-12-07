@@ -36,6 +36,37 @@ const DIARY = [
     "Hungry! Actually hungry. Going for breakfast with a friend. I'll leave the bench for whoever needs it next. If that's you: hello. The butterflies stay. So do the mountains. So did I."],
 ];
 
+// Getting to know them. Like the diary, they aren't a real person. They share a little more with each layer
+// of sand, the way people open up once they feel listened to. [how many layers, what they tell you]
+const KNOW = [
+  [0, "They come to this bench most mornings. Right now they're lying down. They're tired, and they're listening."],
+  [1, "They like this view because the mountains don't ask them anything."],
+  [3, "Their name is Sam. They work at a plant nursery, and they used to love it."],
+  [4, "A few weeks ago one thing went wrong, and it felt like it spread over everything else."],
+  [5, "They have a sister who sends them pictures of her dog wearing hats."],
+  [6, "When people ask, they say \"fine\" or \"tired\". It's what they're best at saying."],
+  [8, "Some days the feeling is so loud they can't hear themselves think."],
+  [9, "They told their sister the true thing, and she didn't panic."],
+  [10, "They called 9-8-8 with their sister beside them, and they have an appointment next week."],
+  [12, "They're hungry again. They've gone for breakfast with a friend."],
+];
+
+function updateKnow(layers) {
+  let told = KNOW.filter(([after]) => after <= layers);
+  let items = told.map(([, text]) => {
+    let item = document.createElement("li");
+    item.textContent = text;
+    return item;
+  });
+  if (told.length < KNOW.length) {
+    let waiting = document.createElement("li");
+    waiting.className = "waiting";
+    waiting.textContent = "They'll tell you more when they're ready.";
+    items.push(waiting);
+  }
+  el("know").replaceChildren(...items);
+}
+
 let diaryOpen = -1; // how many pages are open, after the first
 let diaryPage = 0; // the page being read
 let diaryHeard = []; // what each butterfly that reached this person said, oldest first
@@ -48,6 +79,7 @@ function updateDiary(mine) {
   diaryOpen = open;
   diaryHeard = mine.map((butterfly) => butterfly.entry);
   if (reading || diaryPage > open) diaryPage = open;
+  updateKnow(open);
   el("diary-count").textContent = open === 0 ? "1 page" : open + 1 + " pages";
   showDiaryPage(diaryPage);
 }
@@ -69,4 +101,11 @@ function showDiaryPage(page) {
 function setUpDiary() {
   el("diary-back").addEventListener("click", () => showDiaryPage(diaryPage - 1));
   el("diary-next").addEventListener("click", () => showDiaryPage(diaryPage + 1));
+  // the button by the question opens "Get to know them"
+  el("know-them").addEventListener("click", () => {
+    let box = el("know-box");
+    box.open = true;
+    box.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
+    box.querySelector("summary").focus();
+  });
 }

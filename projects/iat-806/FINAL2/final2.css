@@ -110,20 +110,24 @@ main button:disabled {
 
 .picture {
   position: relative;
-  margin-top: -36px; /* the top of the drawing is empty paper */
+  margin-top: clamp(8px, 3vh, 32px); /* breathing room between the question and the view */
 }
 
 #form {
-  max-width: 30rem;
+  max-width: 34rem;
   margin: 0 auto;
-  padding-top: clamp(32px, 7vh, 64px); /* room above the question */
+  padding: clamp(48px, 11vh, 112px) 16px clamp(16px, 4vh, 40px); /* room around the question */
   text-align: center;
   color: #101014;
 }
 
 #form h1 {
-  margin: 0 0 8px;
+  margin: 0 0 clamp(14px, 3vh, 28px);
   font-size: 1rem;
+}
+
+#form button {
+  margin: 4px 3px;
 }
 
 #form label,
@@ -135,6 +139,7 @@ main button:disabled {
 
 #form label {
   display: block;
+  margin-bottom: clamp(12px, 2.5vh, 24px);
   font-size: 3rem;
   line-height: 1.05;
   transform: rotate(-1deg);
@@ -145,7 +150,7 @@ main button:disabled {
   display: block;
   width: 100%;
   min-height: 2.8rem;
-  margin-bottom: 16px;
+  margin-bottom: clamp(20px, 4vh, 36px);
   padding: 8px 2px 4px;
   text-align: center;
   font: inherit;
@@ -174,7 +179,7 @@ main button:disabled {
 }
 
 #form .small {
-  margin: 12px 0 0;
+  margin: 20px 0 0;
 }
 
 #thanks:empty {
@@ -200,6 +205,11 @@ main button:disabled {
 
 #list button[aria-expanded="true"]:not(:hover) {
   background: #ffe9a8;
+}
+
+#reading-kind {
+  margin: 0 0 8px;
+  color: #5c5c62;
 }
 
 #reading h3 {
@@ -322,6 +332,83 @@ cite {
   #says {
     font-size: 1.45rem;
   }
+}
+
+/* --- wide screens: the view on the left, the question and everything else on the right --- */
+
+@media (min-width: 1000px) {
+  header,
+  footer {
+    max-width: 112rem;
+  }
+
+  main {
+    max-width: 112rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(22rem, 30rem);
+    column-gap: clamp(24px, 3vw, 48px);
+    align-items: start;
+  }
+
+  main > * {
+    grid-column: 2;
+  }
+
+  /* the view stays where it is while the right side scrolls */
+  main > .picture {
+    grid-column: 1;
+    grid-row: 1 / span 40;
+    position: sticky;
+    top: 16px;
+    width: auto;
+    margin: 0;
+  }
+
+  #form {
+    max-width: none;
+    padding: clamp(24px, 6vh, 64px) 0 clamp(16px, 3vh, 32px);
+    text-align: left;
+  }
+
+  #form label {
+    font-size: 2.6rem;
+  }
+
+  #form textarea {
+    text-align: left;
+  }
+
+  #form button {
+    margin: 4px 6px 4px 0;
+  }
+
+  #count {
+    text-align: left;
+  }
+}
+
+/* --- getting to know them ------------------------------------------ */
+
+#know {
+  margin: 12px 0 4px;
+  padding-left: 1.4rem;
+  font-size: 1.1rem;
+}
+
+#know li {
+  margin-bottom: 8px;
+}
+
+#know li.waiting {
+  list-style: none;
+  margin-left: -1.4rem;
+  color: #5c5c62;
+  font-style: italic;
+  font-size: 0.95rem;
+}
+
+#know-box summary:focus-visible {
+  outline: 3px solid var(--accent);
 }
 
 /* --- their diary: a page of a lined notebook ----------------------- */

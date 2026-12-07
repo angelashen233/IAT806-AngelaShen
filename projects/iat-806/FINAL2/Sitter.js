@@ -120,9 +120,10 @@ class Sitter {
     let mine = landed.slice(this.who * this.toFill, (this.who + 1) * this.toFill);
     if (this.doing !== "resting" && mine.length < this.toFill) this.doing = "resting"; // an answer was removed
 
-    let hues = mine.map((butterfly) => butterfly.entry.hue);
-    if (hues.join() !== this.layers) {
-      this.layers = hues.join();
+    let hues = mine.map((butterfly) => butterfly.kind.sand); // each layer is the colour of its butterfly
+    if (hues.join("|") !== this.layers) {
+      this.layers = hues.join("|");
+      this.sandColours = hues;
       this.paintSand(hues);
     }
 
@@ -295,15 +296,15 @@ class Sitter {
     g.colorMode(HSB, 360, 100, 100, 100);
     g.noStroke();
     let edge = (i, x) => 250 - (i / this.toFill) * 250 + (i === 0 ? 10 : i === this.toFill ? -10 : sin(x * 0.05 + i * 2) * 3);
-    hues.forEach((hue, i) => {
-      g.fill(hue, 50, 93);
+    hues.forEach(([hue, sat, bright], i) => {
+      g.fill(hue, sat, bright);
       g.beginShape();
       for (let x = 0; x <= this.w; x += 5) g.vertex(x, edge(i + 1, x));
       for (let x = this.w; x >= 0; x -= 5) g.vertex(x, edge(i, x) + 1);
       g.endShape(CLOSE);
       for (let n = 0; n < 1000; n++) {
         let x = random(this.w);
-        g.fill(hue + random(-9, 9), random(34, 72), random([70, 82, 100]), 85);
+        g.fill((hue + random(-9, 9) + 360) % 360, constrain(sat * random(0.7, 1.3), 0, 100), constrain(bright * random([0.75, 0.88, 1.05]), 0, 100), 85);
         g.circle(x, random(edge(i + 1, x), edge(i, x)), random(0.9, 2));
       }
     });
@@ -354,10 +355,10 @@ class Sitter {
     let [x, y] = this.pose.chest;
     colorMode(HSB, 360, 100, 100, 100);
     noStroke();
-    let hue = Number(this.layers.split(",").pop());
+    let [hue, sat, bright] = this.sandColours[this.sandColours.length - 1];
     for (let i = 0; i < 26; i++) {
       let t = (i / 26 + frameCount * 0.02) % 1;
-      fill(hue, 45 + (i % 3) * 12, 94);
+      fill(hue, constrain(sat - 8 + (i % 3) * 10, 0, 100), bright);
       circle(x - 12 + sin(i * 12.9) * 4, lerp(y - 20, y + 20, t * t), 2.3);
     }
     colorMode(RGB, 255);

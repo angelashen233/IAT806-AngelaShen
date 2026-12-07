@@ -26,6 +26,7 @@
     <script src="Replies.js"></script>
     <script src="Diary.js"></script>
     <script src="Music.js" defer></script>
+    <script src="Speak.js" defer></script>
     <script src="sketch.js"></script>
   </head>
   <body>
@@ -79,8 +80,14 @@
         <label for="inspires">What inspires you?</label>
         <textarea id="inspires" rows="1" maxlength="240" placeholder="Type here…"></textarea>
         <button type="submit">Reply</button>
+        <button type="button" id="speak" aria-pressed="false" hidden>🎤 Speak</button>
         <button type="button" id="breathe">Breathe with them</button>
+        <button type="button" id="know-them">Get to know them</button>
         <button type="button" id="sound" aria-pressed="true">♪ Sound on</button>
+        <p id="speak-note" class="small" aria-live="polite" hidden>
+          Listening. Speak to them, then press Stop. Your words appear in the box for you to check, and only the words
+          are kept, never the sound. Your browser may send the sound to its speech service to write it down.
+        </p>
         <p id="breathe-note" class="small" hidden>
           Six slow breaths. Go at your own pace, or only watch. If it doesn't feel good, you can stop.
         </p>
@@ -98,6 +105,8 @@
 
         <!-- opens when a butterfly is clicked -->
         <section id="reading" role="status" hidden>
+          <!-- which B.C. butterfly it is -->
+          <p id="reading-kind" class="small"></p>
           <!-- only for butterflies from when there were two questions -->
           <div id="reading-life-box">
             <h3>Why they choose the life they live</h3>
@@ -132,6 +141,16 @@
           <button type="button" id="save">Save what was shared</button>
           <button type="button" id="clear">Let them all go</button>
         </div>
+      </details>
+
+      <!-- who the person on the bench is (Diary.js): they share a little more with each layer of sand -->
+      <details id="know-box">
+        <summary>Get to know them</summary>
+        <p class="small">
+          The person on the bench isn't a real person. They're a composite, written for this project. They share a
+          little more each time someone's words reach them.
+        </p>
+        <ul id="know"></ul>
       </details>
 
       <!-- the diary of the person on the bench (Diary.js): written for this project, not a real person's -->

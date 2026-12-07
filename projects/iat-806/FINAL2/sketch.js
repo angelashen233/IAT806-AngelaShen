@@ -140,6 +140,7 @@ function setup() {
 }
 
 function canvasHeight() {
+  if (windowWidth >= 1000) return constrain(windowHeight - 120, 460, 860); // beside the question: nearly the whole height (final2.css)
   return windowWidth >= 900 ? constrain(windowHeight - 350, 440, 700) : constrain(windowHeight * 0.55, 380, 520);
 }
 
@@ -244,6 +245,8 @@ function openButterfly(butterfly, inList = false) {
     button.setAttribute("aria-expanded", inList && !!butterfly && button.dataset.id === butterfly.entry.id);
   }
   if (!butterfly) return;
+  let kind = butterfly.name();
+  el("reading-kind").textContent = kind[0].toUpperCase() + kind.slice(1) + ", a butterfly that lives in British Columbia.";
   for (let part of ["life", "inspires"]) {
     el("reading-" + part).textContent = butterfly.entry[part] || "";
     el("reading-" + part + "-box").hidden = !butterfly.entry[part];
@@ -330,7 +333,7 @@ function updateList() {
     ...butterflies.map((butterfly, i) => {
       let button = document.createElement("button");
       button.type = "button";
-      button.textContent = "Butterfly " + (i + 1);
+      button.textContent = "Butterfly " + (i + 1) + ": " + butterfly.kind.name;
       button.dataset.id = butterfly.entry.id;
       button.setAttribute("aria-expanded", "false");
       button.addEventListener("click", () => {
