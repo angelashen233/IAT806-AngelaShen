@@ -113,9 +113,16 @@ class Sitter {
     let landed = all.filter((butterfly) => butterfly.doing !== "arriving");
     let firstTime = this.who === null;
 
-    // a new person comes when the last one has gone and there's a new answer for them
-    if (firstTime || all.length <= this.who * this.toFill) this.meet(floor(max(0, all.length - 1) / this.toFill));
-    if (this.doing === "gone" && all.length > (this.who + 1) * this.toFill) this.meet(this.who + 1);
+    // Who's on the bench: when the page opens, whoever is still getting their energy back. If the last
+    // person was full, it's a new one, with a new view.
+    if (firstTime) this.meet(floor(all.length / this.toFill));
+    else if (all.length < this.who * this.toFill) this.meet(floor(max(0, all.length - 1) / this.toFill)); // answers were removed
+    // When someone has gone, the next person comes a few seconds later (sooner if there's already an answer
+    // waiting for them), and their view is sketched in (Landscape.js).
+    if (this.doing === "gone") {
+      this.goneFor += 1;
+      if (this.goneFor > (calm ? 90 : 200) || all.length > (this.who + 1) * this.toFill) this.meet(this.who + 1);
+    }
 
     let mine = landed.slice(this.who * this.toFill, (this.who + 1) * this.toFill);
     if (this.doing !== "resting" && mine.length < this.toFill) this.doing = "resting"; // an answer was removed
@@ -151,6 +158,7 @@ class Sitter {
     this.doing = "resting";
     this.level = 0;
     this.leaving = 0;
+    this.goneFor = 0; // frames since they left
   }
 
   // how far they've walked: first they stand up and wave

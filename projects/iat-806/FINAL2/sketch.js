@@ -15,10 +15,61 @@ let chosen = null; // the butterfly being read
 let hoverOn = null;
 let saying = ""; // what the person is saying
 
-let fullMorning = 12; // how many butterflies it takes for the view to have all its colour
 
 // people who have asked their computer for less movement get a still picture
 let calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// --- looking around --------------------------------------------------------
+// The camera turns left and right (yaw, -1 to 1) and looks up (pitch, 0 to 1). Drag the view, use the arrow
+// keys when it's focused, or the buttons under it. The near things move more than the far ones (Landscape.js).
+let cam = { yaw: 0, pitch: 0, toYaw: 0, toPitch: 0 };
+let press = null; // where a press on the view started, to tell a click from a drag
+
+// how far a whole turn, or a whole look up, moves the near things
+function panX() {
+  return max(width * 0.6, 320);
+}
+function panY() {
+  return height * 0.75;
+}
+
+// how far a layer at this depth is moved on the screen right now
+function lookShift(depth = 1) {
+  return [-cam.yaw * panX() * depth, cam.pitch * panY()];
+}
+
+// from the near layer (where the bench, the butterflies and the trees are) to the screen, and back
+function toScreen(x, y) {
+  let [sx, sy] = lookShift();
+  return [x + sx, y + sy];
+}
+function fromScreen(x, y) {
+  let [sx, sy] = lookShift();
+  return [x - sx, y - sy];
+}
+
+// look somewhere: by how much, or straight back to the bench
+function look(yaw, pitch, absolute = false) {
+  cam.toYaw = constrain(absolute ? yaw : cam.toYaw + yaw, -1, 1);
+  cam.toPitch = constrain(absolute ? pitch : cam.toPitch + pitch, 0, 1);
+  // cards opened on the view would be left behind
+  if (!el("reading").classList.contains("in-list")) openButterfly(null);
+  openResearch(null);
+  el("cone").hidden = true;
+}
+
+function moveCamera() {
+  let ease = calm ? 1 : 0.09;
+  cam.yaw += (cam.toYaw - cam.yaw) * ease;
+  cam.pitch += (cam.toPitch - cam.pitch) * ease;
+  if (abs(cam.toYaw - cam.yaw) < 0.0005) cam.yaw = cam.toYaw;
+  if (abs(cam.toPitch - cam.pitch) < 0.0005) cam.pitch = cam.toPitch;
+  // the way back only shows once you've looked away
+  let away = cam.toYaw !== 0 || cam.toPitch !== 0;
+  if (el("look-back").hidden === away) el("look-back").hidden = !away;
+  el("look-left").disabled = cam.toYaw <= -1;
+  el("look-right").disabled = cam.toYaw >= 1;
+}
 
 // --- breathing ---------------------------------------------------------
 // The person, the mountains and the sun all share one slow breath: 4 seconds in, 6 seconds out.
@@ -42,6 +93,7 @@ function breathe(start) {
   el("breathe").textContent = start ? "Stop" : "Breathe with them";
   el("breathe-note").hidden = !start;
   if (start) el("sketch-holder").scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" });
+  if (start) chat("note", "Six slow breaths together. Go at your own pace, or only watch.");
 }
 
 function breathWords() {
@@ -125,13 +177,16 @@ function setup() {
   let holder = el("sketch-holder");
   let canvas = createCanvas(holder.clientWidth, canvasHeight());
   canvas.parent("sketch-holder");
-  canvas.mousePressed(() => openButterfly(butterflyAt(mouseX, mouseY)));
+  // a press on the view: a click if it stays put, a look around if it's dragged
+  canvas.mousePressed(() => {
+    press = { x: mouseX, y: mouseY, yaw: cam.toYaw, pitch: cam.toPitch, dragged: false };
+  });
   frameRate(60);
 
   landscape = new Landscape();
   sitter = new Sitter();
   garden = new Garden();
-  landscape.paint(morning());
+  repaint();
   // what earlier visitors shared is already in the meadow
   for (let entry of garden.entries) butterflies.push(new Butterfly(entry, false));
 
@@ -139,37 +194,111 @@ function setup() {
   updatePage();
 }
 
+// which person is on the bench: before the sketch starts, the one still getting their energy back
+function whoNow() {
+  return sitter.who ?? floor(garden.entries.length / sitter.toFill);
+}
+
+// paints the view again: the colour, and whose view it is
+function repaint() {
+  landscape.paint(morning(), whoNow());
+  el("ask").textContent = askNow();
+}
+
+// each new person on the bench asks one of the poem's questions (Intro.js)
+function askNow() {
+  return QUESTIONS[whoNow() % QUESTIONS.length];
+}
+
+// the view fills the whole screen; on a narrow one, most of it, with the conversation under it (final2.css)
 function canvasHeight() {
-  if (windowWidth >= 1000) return constrain(windowHeight - 120, 460, 860); // beside the question: nearly the whole height (final2.css)
-  return windowWidth >= 900 ? constrain(windowHeight - 350, 440, 700) : constrain(windowHeight * 0.55, 380, 520);
+  return windowWidth >= 900 ? max(420, windowHeight) : constrain(windowHeight * 0.78, 380, 760);
 }
 
 function windowResized() {
   if (!el("reading").classList.contains("in-list")) openButterfly(null);
+  openResearch(null);
+  el("cone").hidden = true;
   resizeCanvas(el("sketch-holder").clientWidth, canvasHeight());
-  landscape.paint(morning());
+  repaint();
   placeWords();
 }
 
-// how much colour the view has: every butterfly helps
+// How much colour the view has. Each person's view starts as a sketch, and every answer to them helps.
 function morning() {
-  return constrain(garden.entries.length / fullMorning, 0, 1);
+  let theirs = garden.entries.length - whoNow() * sitter.toFill;
+  return constrain(theirs / sitter.toFill, 0, 1);
+}
+
+function mouseDragged() {
+  if (!press) return;
+  let [dx, dy] = [mouseX - press.x, mouseY - press.y];
+  if (!press.dragged && dist(0, 0, dx, dy) < 7) return;
+  if (!press.dragged) look(0, 0); // closes the cards
+  press.dragged = true;
+  // the world follows the hand: drag it right to look left, down to look up
+  cam.toYaw = constrain(press.yaw - dx / panX(), -1, 1);
+  cam.toPitch = constrain(press.pitch + dy / panY(), 0, 1);
+  return false;
+}
+
+function mouseReleased() {
+  if (!press) return;
+  let wasDrag = press.dragged;
+  press = null;
+  if (wasDrag) return;
+  let [mx, my] = fromScreen(mouseX, mouseY);
+  let butterfly = butterflyAt(mx, my);
+  let found = butterfly ? null : woodsAt(mx, my); // a cone, a leaf, a cloud or a tree (Woods.js)
+  if (found?.kind !== "cloud") openResearch(null);
+  openButterfly(butterfly);
+  clickWoods(found);
 }
 
 function draw() {
-  landscape.show();
   for (let butterfly of butterflies) butterfly.move();
   say(sitter.update(butterflies)); // the ones that have landed have poured their sand in
-  placeWords();
-  hoverOn = butterflyAt(mouseX, mouseY);
-  cursor(hoverOn ? HAND : ARROW);
+  if (sitter.who !== landscape.who) repaint(); // someone new on the bench: their view is sketched in
+  moveCamera();
 
+  clear();
+  push();
+  landscape.clipToSketched(); // a new view, and the person in it, appear as the lines sweep across
+  landscape.showBack(); // the sky, the clouds, the mountains and the lake, each at its own depth
+  landscape.showFog(); // softened by fog, so the near things stand out
+  translate(...lookShift()); // then the near things
+  landscape.showFore();
   sitter.show();
+  pop();
+
+  placeWords();
+  let [mx, my] = fromScreen(mouseX, mouseY);
+  let onView = mouseX >= 0 && mouseX <= width && mouseY >= 0 && mouseY <= height;
+  hoverOn = onView ? butterflyAt(mx, my) : null;
+  let near = hoverOn || !onView ? null : woodsAt(mx, my);
+  cursor(press?.dragged ? "grabbing" : hoverOn || near ? HAND : onView ? "grab" : ARROW);
+  push();
+  translate(...lookShift());
+  // the maple leaves in the grass, one for each butterfly that has settled, each with its key word (Research.js)
+  updateWoods();
+  for (let butterfly of butterflies) if (butterfly.doing === "home") showLeaf(butterfly, butterfly === near?.leaf || butterfly === skyWord?.butterfly);
+  showWoods(near?.kind); // the squirrel, its cone, and a word floating up to a cloud (Woods.js)
   for (let butterfly of butterflies) butterfly.show(butterfly === chosen || butterfly === hoverOn);
+  pop();
   landscape.showGrain();
 
-  // the music follows them (Music.js)
-  window.Music?.update({ light: landscape.light, energy: sitter.level, breath: breath(), breathing, doing: sitter.doing, pouring: sitter.pouring });
+  // the music follows them, and where you're looking (Music.js)
+  window.Music?.update({
+    light: landscape.light,
+    energy: sitter.level,
+    breath: breath(),
+    breathing,
+    doing: sitter.doing,
+    pouring: sitter.pouring,
+    who: whoNow(),
+    yaw: cam.yaw,
+    pitch: cam.pitch,
+  });
 }
 
 // shows what they say back (Replies.js), or the words for breathing
@@ -183,15 +312,86 @@ function say(answers) {
   saying = words;
   el("says").textContent = words;
   el("says").classList.toggle("note", note);
-  if (!breathing) updatePage();
+  if (breathing) return;
+  updatePage();
+  // and into the conversation
+  if (note) chat("note", words.replace(/^\(|\)$/g, ""));
+  else chat("them", words);
+  // a new person asks their question once they've said hello
+  if (askedBy !== whoNow() && sitter.doing === "resting") {
+    askedBy = whoNow();
+    chat("them", askNow() + " Can you please tell me about them?");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The conversation: what they say, what you say, and small notes, like a chat.
+// Their words come after a moment of "typing", one at a time, in order.
+// ---------------------------------------------------------------------------
+let askedBy = null; // which person has asked their question
+let chatQueue = Promise.resolve();
+let lastPerson = null;
+
+function chat(from, text) {
+  if (!text) return;
+  chatQueue = chatQueue.then(async () => {
+    let log = el("chat-log");
+    if (from === "them") {
+      el("chat-typing").hidden = false;
+      log.append(el("chat-typing"));
+      log.scrollTop = log.scrollHeight;
+      await new Promise((done) => setTimeout(done, calm ? 0 : constrain(text.length * 22, 500, 1600)));
+      el("chat-typing").hidden = true;
+    }
+    // a line between people on the bench
+    if (from === "them" && lastPerson !== null && lastPerson !== whoNow()) post("note", "Someone new sits down on the bench.");
+    if (from === "them") lastPerson = whoNow();
+    post(from, text);
+  });
+}
+
+function post(from, text) {
+  let log = el("chat-log");
+  let message = document.createElement("div");
+  message.className = "message " + from;
+  let words = document.createElement("p");
+  words.textContent = text;
+  message.append(words);
+  log.append(message);
+  while (log.querySelectorAll(".message:not(#chat-typing)").length > 80) log.querySelector(".message:not(#chat-typing)").remove();
+  log.scrollTop = log.scrollHeight;
+}
+
+// a few ideas to start from, like the seeds in the cones (Woods.js)
+function showChips() {
+  let ideas = [...HINTS].sort(() => Math.random() - 0.5).slice(0, 3);
+  el("chips").replaceChildren(
+    ...ideas.map((idea) => {
+      let chip = document.createElement("button");
+      chip.type = "button";
+      chip.textContent = idea;
+      chip.addEventListener("click", () => {
+        let box = el("inspires");
+        box.placeholder = "Maybe… " + idea.charAt(0).toLowerCase() + idea.slice(1);
+        box.focus();
+      });
+      return chip;
+    }),
+  );
 }
 
 // the words stay just above the person, as they sit up and walk
 function placeWords() {
   let half = el("says").offsetWidth / 2 + 10;
   let { x, y } = sitter.wordsAt();
+  [x, y] = toScreen(x, y);
   el("says").style.left = constrain(x, half, max(half, width - half)) + "px";
-  el("says").style.top = max(12, y - el("says").offsetHeight) + "px";
+  el("says").style.top = constrain(y - el("says").offsetHeight, 12, max(12, height - el("says").offsetHeight - 12)) + "px";
+
+  // where you write: in the meadow just under the bench, and never off the bottom of the view
+  let form = el("form");
+  let [, under] = toScreen(sitter.x(), sitter.y() + 58 * sitter.size());
+  form.style.top = constrain(under, 0, max(0, height - form.offsetHeight - 10)) + "px";
 }
 
 // the butterfly nearest to this point, if it's close enough to be clicked
@@ -218,13 +418,16 @@ function clean(id) {
 function share() {
   let inspires = clean("inspires");
   if (!inspires) return;
-  butterflies.push(new Butterfly(garden.add("", inspires), true));
-  landscape.paint(morning());
+  butterflies.push(new Butterfly(garden.add("", inspires, askNow()), true));
+  repaint();
   window.Music?.duck(false);
   window.Music?.cue("send");
+  post("you", inspires);
+  chat("note", "Your butterfly is on its way to them, with your sand.");
   clearForm();
   updatePage();
-  el("thanks").textContent = "Thank you. Your butterfly is on its way to them, with your sand.";
+  showChips();
+  look(0, 0, true); // back to the bench, to watch it land
   el("sketch-holder").scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" });
 }
 
@@ -247,6 +450,8 @@ function openButterfly(butterfly, inList = false) {
   if (!butterfly) return;
   let kind = butterfly.name();
   el("reading-kind").textContent = kind[0].toUpperCase() + kind.slice(1) + ", a butterfly that lives in British Columbia.";
+  el("reading-asked").textContent = butterfly.entry.asked || "What inspires them";
+  el("reading-leaf").hidden = butterfly.doing !== "home" || inList; // its leaf has fallen once it's on its flower
   for (let part of ["life", "inspires"]) {
     el("reading-" + part).textContent = butterfly.entry[part] || "";
     el("reading-" + part + "-box").hidden = !butterfly.entry[part];
@@ -257,11 +462,12 @@ function openButterfly(butterfly, inList = false) {
     return;
   }
   el("sketch-holder").after(reading);
+  let [bx, by] = toScreen(butterfly.x, butterfly.y);
   let gap = butterfly.size() * 1.6;
-  let below = butterfly.y + gap;
+  let below = by + gap;
   let fits = below + reading.offsetHeight < height;
-  reading.style.left = constrain(butterfly.x - reading.offsetWidth / 2, 0, max(0, width - reading.offsetWidth)) + "px";
-  reading.style.top = (fits ? below : max(0, butterfly.y - gap - reading.offsetHeight)) + "px";
+  reading.style.left = constrain(bx - reading.offsetWidth / 2, 0, max(0, width - reading.offsetWidth)) + "px";
+  reading.style.top = (fits ? below : max(0, by - gap - reading.offsetHeight)) + "px";
 }
 
 
@@ -359,18 +565,30 @@ function updatePage() {
 }
 
 function setUpPage() {
-  // the warning comes first, every time. Escape doesn't close it: it needs a choice.
-  let warning = el("warning");
-  warning.addEventListener("cancel", (event) => event.preventDefault());
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && warning.open) event.preventDefault();
+  // the beginning: the person on the bench, then my poem (Intro.js)
+  Intro.start();
+
+  // Enter sends, like a chat; Shift and Enter starts a new line
+  el("inspires").addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      el("form").requestSubmit();
+    }
   });
-  el("enter-all").addEventListener("click", () => warning.close());
-  el("enter-view").addEventListener("click", () => {
-    document.body.classList.add("no-research");
-    warning.close();
+  showChips();
+
+  // looking around: the buttons, and the arrow keys while the view is focused
+  el("look-left").addEventListener("click", () => look(-0.34, 0));
+  el("look-right").addEventListener("click", () => look(0.34, 0));
+  el("look-up").addEventListener("click", () => look(0, cam.toPitch > 0.9 ? -1 : 0.5));
+  el("look-back").addEventListener("click", () => look(0, 0, true));
+  el("sketch-holder").addEventListener("keydown", (event) => {
+    let moves = { ArrowLeft: [-0.12, 0], ArrowRight: [0.12, 0], ArrowUp: [0, 0.12], ArrowDown: [0, -0.12] };
+    if (event.key === "Home") look(0, 0, true);
+    else if (moves[event.key]) look(...moves[event.key]);
+    else return;
+    event.preventDefault();
   });
-  warning.showModal();
 
   el("form").addEventListener("submit", (event) => {
     event.preventDefault();
@@ -403,6 +621,8 @@ function setUpPage() {
   }
   el("finding-close").addEventListener("click", () => openFinding(null));
 
+  el("leaf-close").addEventListener("click", () => openResearch(null));
+  setUpWoods();
   el("reading-close").addEventListener("click", () => {
     let button = el("list").querySelector('[aria-expanded="true"]');
     openButterfly(null);
@@ -413,7 +633,7 @@ function setUpPage() {
     garden.remove(chosen.entry.id);
     butterflies = butterflies.filter((butterfly) => butterfly !== chosen);
     openButterfly(null);
-    landscape.paint(morning());
+    repaint();
     updatePage();
   });
 
@@ -428,7 +648,7 @@ function setUpPage() {
     garden.clear();
     butterflies = [];
     openButterfly(null);
-    landscape.paint(morning());
+    repaint();
     updatePage();
   });
 }

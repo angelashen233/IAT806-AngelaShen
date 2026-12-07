@@ -17,7 +17,8 @@
   let before = ""; // what was in the box before they started speaking
 
   function show(listening) {
-    button.textContent = listening ? "■ Stop" : "🎤 Speak";
+    button.textContent = listening ? "■" : "🎤";
+    button.setAttribute("aria-label", listening ? "Stop listening" : "Speak instead of typing");
     button.setAttribute("aria-pressed", String(listening));
     note.hidden = !listening;
     // the music steps back while they speak, unless the page is already offering help

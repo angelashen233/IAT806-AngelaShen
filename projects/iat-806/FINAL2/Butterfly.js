@@ -144,6 +144,7 @@ class Butterfly {
     this.angle = ((this.number % 13) - 6) * 0.06;
     this.doing = isNew ? "arriving" : "home";
     this.rested = 0; // frames spent on the shoulder
+    this.homeAt = -1e6; // the frame it settled on its flower, when its maple leaf falls (Research.js)
     if (isNew) {
       this.x = width / 2; // it comes down from where the words were written
       this.y = 10;
@@ -187,7 +188,10 @@ class Butterfly {
     }
     if (this.doing === "resting") {
       this.rested += 1;
-      if (this.rested > 600) this.doing = "home"; // about ten seconds
+      if (this.rested > 600) {
+        this.doing = "home"; // about ten seconds
+        this.homeAt = frameCount;
+      }
     }
   }
 

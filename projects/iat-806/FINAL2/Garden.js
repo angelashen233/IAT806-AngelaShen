@@ -23,12 +23,13 @@ class Garden {
     }
   }
 
-  add(life, inspires) {
+  add(life, inspires, asked) {
     let entry = {
       id: Date.now() + "-" + floor(random(100000)),
       spot: this.entries.reduce((most, entry) => max(most, entry.spot + 1 || 0), 0), // which flower is theirs
       life: life,
       inspires: inspires,
+      asked: asked, // which of the poem's questions they answered
       time: new Date().toISOString(),
       hue: floor((this.entries.length * 137.5 + 24) % 360), // far from the last one's colour
     };
@@ -52,7 +53,7 @@ class Garden {
       [
         "Butterfly " + (i + 1) + "  (" + new Date(entry.time).toLocaleString() + ")",
         entry.life ? "Why they choose the life they live: " + entry.life : "",
-        entry.inspires ? "What inspires them: " + entry.inspires : "",
+        entry.inspires ? (entry.asked || "What inspires you?") + " " + entry.inspires : "",
         "",
       ]
         .filter((line, n) => line || n === 3)

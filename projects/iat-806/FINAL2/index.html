@@ -19,16 +19,21 @@
     <script src="https://cdn.jsdelivr.net/npm/p5@2.3.3/lib/p5.min.js"></script>
     <script src="Garden.js"></script>
     <script src="Watercolor.js"></script>
+    <script src="Scenes.js"></script>
+    <script src="World.js"></script>
     <script src="Landscape.js"></script>
     <script src="Tree.js"></script>
     <script src="Sitter.js"></script>
     <script src="Butterfly.js"></script>
     <script src="Replies.js"></script>
+    <script src="Research.js"></script>
+    <script src="Woods.js"></script>
     <script src="Diary.js"></script>
     <script src="diaries-data.js"></script>
     <script src="Readings.js"></script>
     <script src="Music.js" defer></script>
     <script src="Speak.js" defer></script>
+    <script src="Intro.js"></script>
     <script src="sketch.js"></script>
   </head>
   <body>
@@ -43,30 +48,18 @@
       </filter>
     </svg>
 
-    <!-- The trigger warning. It opens before anything else, and nothing about suicide is shown behind it. -->
-    <dialog id="warning" aria-labelledby="warning-title">
-      <h2 id="warning-title">Before you come in</h2>
-      <p>
-        <strong>Trigger warning:</strong> this project is about staying alive, and parts of it talk about
-        <strong>suicide</strong>. Those parts describe research in general terms. One part, which you have to open
-        yourself, has short passages from the published diaries of people who died by suicide. There are no methods,
-        no last words, and no images of harm.
-      </p>
-      <p>
-        You can leave at any time. You can also skip the research and only see the view, the question and the
-        butterflies.
-      </p>
-      <p class="help">
-        If you're having thoughts of suicide, you deserve support now. In Canada, <strong>call or text 9-8-8</strong>, any
-        time, day or night. In immediate danger, call <strong>9-1-1</strong>. Elsewhere:
-        <a href="https://findahelpline.com" target="_blank" rel="noopener">findahelpline.com</a>.
-      </p>
+    <!-- The beginning (Intro.js): a title, then the person on the bench and my poem -->
+    <section id="intro-start" aria-labelledby="intro-title">
+      <h1 id="intro-title">The Bench and the Butterflies</h1>
+      <p>An interactive drawing about the small things that keep us here.</p>
       <div class="row">
-        <button type="button" id="enter-view">Only the view and the question</button>
-        <button type="button" id="enter-all">Come in, with the research</button>
-        <a class="button" href="../index.html">Not today</a>
+        <button type="button" id="intro-begin">Begin</button>
+        <button type="button" id="intro-skip">Skip to the view</button>
       </div>
-    </dialog>
+      <p class="small">With sound, if your device allows it.</p>
+      <p class="small quiet">If you're going through something heavy, you can call or text 9-8-8 in Canada, any time.</p>
+    </section>
+    <button type="button" id="skip-intro" hidden>Skip</button>
 
     <header>
       <a class="site-name" href="../../../index.html">Angela Shen</a>
@@ -78,31 +71,54 @@
     </header>
 
     <main>
-      <form id="form">
-        <h1>The Bench and the Butterflies</h1>
-        <label for="inspires">What inspires you?</label>
-        <textarea id="inspires" rows="1" maxlength="240" placeholder="Type here…"></textarea>
-        <button type="submit">Reply</button>
-        <button type="button" id="speak" aria-pressed="false" hidden>🎤 Speak</button>
-        <button type="button" id="breathe">Breathe with them</button>
-        <button type="button" id="know-them">Get to know them</button>
-        <button type="button" id="sound" aria-pressed="true">♪ Sound on</button>
-        <p id="speak-note" class="small" aria-live="polite" hidden>
-          Listening. Speak to them, then press Stop. Your words appear in the box for you to check, and only the words
-          are kept, never the sound. Your browser may send the sound to its speech service to write it down.
-        </p>
-        <p id="breathe-note" class="small" hidden>
-          Six slow breaths. Go at your own pace, or only watch. If it doesn't feel good, you can stop.
-        </p>
-        <p class="small">
-          Your reply becomes a butterfly. No names needed. The next person on this computer can read it,
-          and the one on the bench may repeat a bit of it.
-        </p>
-        <p id="thanks" class="small" aria-live="polite"></p>
-      </form>
+      <h1 id="page-title" class="visually-hidden">The Bench and the Butterflies</h1>
 
       <div class="full-bleed picture">
-        <div id="sketch-holder"></div>
+        <div id="sketch-holder" tabindex="0" aria-label="The view from the bench. Drag it, or use the arrow keys, to look left, right and up. Home looks back at the bench."></div>
+        <!-- looking around, from the edges of the view (sketch.js, look()) -->
+        <button type="button" class="look" id="look-left" aria-label="Look left">◀</button>
+        <button type="button" class="look" id="look-right" aria-label="Look right">▶</button>
+        <button type="button" class="look" id="look-up" aria-label="Look up">▲</button>
+        <button type="button" class="look" id="look-back" hidden>Back to the bench</button>
+
+        <!-- where you write: in the meadow, under the bench -->
+        <form id="form">
+          <div id="chips" class="chips" aria-label="Ideas to start from"></div>
+          <label for="inspires" id="ask" class="visually-hidden">What inspires you?</label>
+          <div class="composer">
+            <textarea id="inspires" rows="1" maxlength="240" placeholder="Tell them…"></textarea>
+            <button type="button" id="speak" aria-pressed="false" aria-label="Speak instead of typing" hidden>🎤</button>
+            <button type="submit" id="send">Send</button>
+          </div>
+        </form>
+
+        <!-- the conversation with the person on the bench, like a chat (sketch.js, chat()), over the view -->
+        <section id="chat" aria-label="The conversation">
+          <div id="chat-log" role="log" aria-live="polite" aria-label="Your conversation with the person on the bench">
+            <div id="chat-typing" class="message them" hidden aria-hidden="true"><p><i></i><i></i><i></i></p></div>
+          </div>
+          <div class="tools">
+            <button type="button" id="breathe">Breathe with them</button>
+            <button type="button" id="know-them">Get to know them</button>
+            <button type="button" id="sound" aria-pressed="true">♪ Sound on</button>
+          </div>
+          <p id="speak-note" class="small" aria-live="polite" hidden>
+            Listening. Speak to them, then press Stop. Your words appear in the box for you to check, and only the
+            words are kept, never the sound. Your browser may send the sound to its speech service to write it down.
+          </p>
+          <p id="breathe-note" class="small" hidden>
+            Six slow breaths. Go at your own pace, or only watch. If it doesn't feel good, you can stop.
+          </p>
+          <p class="small">
+            Your reply becomes a butterfly, for the next person on this computer to find. No names needed. Their lines
+            are written ahead of time: there's no AI here.
+          </p>
+          <p id="thanks" class="small" aria-live="polite"></p>
+        </section>
+        <!-- the lines of the beginning (Intro.js) -->
+        <p id="intro-words" aria-live="polite"></p>
+        <!-- which view it is (Scenes.js) -->
+        <p id="scene-name" class="small" aria-live="polite"></p>
         <!-- what the person on the bench says -->
         <p id="says" aria-live="polite"></p>
 
@@ -116,12 +132,60 @@
             <p id="reading-life"></p>
           </div>
           <div id="reading-inspires-box">
-            <h3>What inspires them</h3>
+            <h3 id="reading-asked">What inspires them</h3>
             <p id="reading-inspires"></p>
           </div>
+          <p class="small" id="reading-leaf">A maple leaf with its key word fell in the grass near its flower. Click the leaf and the word floats up into a cloud, where the research is.</p>
           <button type="button" id="reading-close">Close</button>
           <button type="button" id="reading-remove">Remove</button>
         </section>
+
+        <!-- opens when a glowing cloud is clicked (Research.js, Woods.js) -->
+        <section id="leaf" role="status" hidden>
+          <p class="small">In the cloud</p>
+          <p id="leaf-said" class="small"></p>
+          <h4>How it helped the person on the bench</h4>
+          <p id="leaf-them"></p>
+          <p id="leaf-survivors"></p>
+          <p id="leaf-heard" class="small"></p>
+          <h3 id="leaf-title"></h3>
+          <p id="leaf-text"></p>
+          <h4>How this helps people</h4>
+          <p id="leaf-help"></p>
+          <p class="small"><strong>How sure:</strong> <span id="leaf-limit"></span></p>
+          <p class="small source" id="leaf-source"></p>
+          <button type="button" id="leaf-close">Close</button>
+        </section>
+
+        <!-- opens when the cone a squirrel dropped is clicked (Woods.js) -->
+        <section id="cone" role="status" hidden>
+          <p class="small">Inside the cone, the seed of an idea:</p>
+          <p id="cone-hint"></p>
+          <button type="button" id="cone-use">Start from this</button>
+          <button type="button" id="cone-close">Close</button>
+        </section>
+        <!-- their diary, opened from the little book on the bench (Diary.js) -->
+        <article id="diary" aria-label="Their diary" hidden>
+          <button type="button" id="diary-close" aria-label="Close the diary">×</button>
+          <div id="diary-pages">
+            <div class="diary-page">
+              <p id="diary-day" class="small"></p>
+              <p id="diary-text"></p>
+            </div>
+            <div class="diary-page">
+              <p id="diary-heard"></p>
+              <p id="diary-blank" class="small">The next page is still blank.</p>
+              <div class="row">
+                <button type="button" id="diary-back">&larr; Earlier</button>
+                <span id="diary-where" class="small"></span>
+                <button type="button" id="diary-next">Later &rarr;</button>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- what just happened in the view: a word went up, a cone fell -->
+        <p id="sky-note" class="small" aria-live="polite"></p>
       </div>
 
       <!-- shown instead of saving, when an answer sounds like someone may be struggling -->
@@ -150,8 +214,17 @@
       <details id="know-box">
         <summary>Get to know them</summary>
         <p class="small">
-          The person on the bench isn't a real person. They're a composite, written for this project. They share a
-          little more each time someone's words reach them.
+          The person on the bench isn't a real person. They're a composite: a character written for this project,
+          put together from what research describes, not from any one person's life. They share a little more each
+          time someone's words reach them.
+        </p>
+        <p class="small">
+          They're a young adult, the age group in Nobles and colleagues' (2018) study of whether young adults' text
+          messages can show when suicide risk is close. Those messages aren't public, and nothing here is copied from
+          them. Like that study, the story is about change over time: someone who says "fine" and "tired", and then,
+          once they're listened to, the true thing. The WHO suicide statistics (1979–2016, by country, year, age and
+          sex) are a reminder that this reaches every age and every country, which is why the person on the bench has
+          no fixed name or place. The sources are in *References and Citations, at the bottom of the page.
         </p>
         <ul id="know"></ul>
       </details>
@@ -160,20 +233,11 @@
       <details>
         <summary>Their diary <span id="diary-count" class="small"></span></summary>
         <p class="small">
-          The person on the bench keeps a diary. They aren't a real person, and these aren't pages from a real diary:
-          they were written for this project. A new page opens with each layer of sand.
+          The person on the bench keeps a diary. It's the little book on the bench beside them: click it to open it.
+          They aren't a real person, and these aren't pages from a real diary: they were written for this project. A
+          new page opens with each layer of sand.
         </p>
-        <article id="diary">
-          <p id="diary-day" class="small"></p>
-          <p id="diary-text"></p>
-          <p id="diary-heard"></p>
-          <p id="diary-blank" class="small">The next page is still blank.</p>
-          <div class="row">
-            <button type="button" id="diary-back">&larr; Earlier</button>
-            <span id="diary-where" class="small"></span>
-            <button type="button" id="diary-next">Later &rarr;</button>
-          </div>
-        </article>
+        <button type="button" id="diary-open">Open their diary</button>
       </details>
 
       <!-- the research, in general terms: hidden if someone chose to skip it -->
@@ -281,8 +345,19 @@
           </div>
         </details>
 
-        <details>
-          <summary>Where this comes from</summary>
+      </section>
+
+      <p class="small">
+        The bold line is inspired by the artist Keith Haring (1958–1990). The figures are original drawings, and the view
+        isn't a real place.
+      </p>
+
+      <p class="help small">
+        You matter, and help is there. In Canada, call or text <strong>9-8-8</strong>, any time. Elsewhere:
+        <a href="https://findahelpline.com" target="_blank" rel="noopener">findahelpline.com</a>.
+      </p>
+        <details id="references">
+          <summary>*References and Citations</summary>
         <ul class="small">
           <li>
             Blair, A. P. D., Jeong, J., Lee, S., Ju, M., &amp; Lee, Y. (2026). Profiles of suicidal individuals:
@@ -312,23 +387,58 @@
             The practice is based on its advice to ask, listen, be there and help them connect.
           </li>
           <li>
+            Nobles, A. L., Glenn, J. J., Kowsari, K., Teachman, B. A., &amp; Barnes, L. E. (2018). Identification of
+            imminent suicide risk among young adults using text messages. In <cite>Proceedings of the 2018 CHI
+            Conference on Human Factors in Computing Systems</cite>. ACM.
+            <a href="https://doi.org/10.1145/3173574.3173987">doi.org/10.1145/3173574.3173987</a>. Code:
+            <a href="https://github.com/BarnesLab/Identification-of-Imminent-Suicide-Risk-Among-Young-Adults-using-Text-Messages">BarnesLab on GitHub</a>
+            (GPL). The person on the bench is a young adult because of this study. Its messages aren't public, and none
+            are used here.
+          </li>
+          <li>
+            Sharma, R. <cite>WHO-Suicide-Statistics</cite> [Data set and code].
+            <a href="https://github.com/sharmaroshan/WHO-Suicide-Statistics">github.com/sharmaroshan/WHO-Suicide-Statistics</a>.
+            Aggregate numbers, 1979–2016, by country, year, age group and sex, from the WHO Mortality Database. The data
+            belongs to the World Health Organization, and the upload isn't endorsed by it.
+          </li>
+          <li>
+            Heesen, K., Mérelle, S., van den Brand, I., van Bergen, D., Baden, D., Slotema, K., Gilissen, R., &amp; van
+            Veen, S. (2024). The forever decision: a qualitative study among survivors of a suicide attempt.
+            <cite>eClinicalMedicine, 69</cite>, 102449.
+            <a href="https://doi.org/10.1016/j.eclinm.2024.102449">doi.org/10.1016/j.eclinm.2024.102449</a> (CC BY-NC-ND
+            4.0). Interviews with 27 adults in the Netherlands. The leaves use what held people back (family, pets),
+            what broke a narrowed state (someone calling, people arriving), and the value of someone who listens.
+          </li>
+          <li>
+            Under the maple leaves:
+            Holt-Lunstad, J., Smith, T. B., &amp; Layton, J. B. (2010), <cite>PLoS Medicine, 7</cite>(7), e1000316.
+            <a href="https://doi.org/10.1371/journal.pmed.1000316">doi.org/10.1371/journal.pmed.1000316</a>.
+            Bratman, G. N., Hamilton, J. P., Hahn, K. S., Daily, G. C., &amp; Gross, J. J. (2015), <cite>PNAS, 112</cite>(28),
+            8567–8572. <a href="https://doi.org/10.1073/pnas.1510459112">doi.org/10.1073/pnas.1510459112</a>.
+            Brooks, H. L., et al. (2018), <cite>BMC Psychiatry, 18</cite>, 31.
+            <a href="https://doi.org/10.1186/s12888-018-1613-2">doi.org/10.1186/s12888-018-1613-2</a>.
+            Fancourt, D., &amp; Finn, S. (2019), WHO Health Evidence Network Synthesis Report 67.
+            Ekers, D., et al. (2014), <cite>PLoS ONE, 9</cite>(6), e100100.
+            <a href="https://doi.org/10.1371/journal.pone.0100100">doi.org/10.1371/journal.pone.0100100</a>.
+            Linehan, M. M., Goodstein, J. L., Nielsen, S. L., &amp; Chiles, J. A. (1983), <cite>Journal of Consulting and
+            Clinical Psychology, 51</cite>(2), 276–286.
+            VanderWeele, T. J., Li, S., Tsai, A. C., &amp; Kawachi, I. (2016), <cite>JAMA Psychiatry, 73</cite>(8), 845–851.
+            Motto, J. A., &amp; Bostrom, A. G. (2001), <cite>Psychiatric Services, 52</cite>(6), 828–833.
+          </li>
+          <li>
+            Chung, J., Lee, S., Xiang, J., Yang, J., &amp; Lee, K. M. (2026). Map2World: Segment map conditioned text to
+            3D world generation. ECCV. <a href="https://github.com/robot0321/Map2World">github.com/robot0321/Map2World</a>
+            (MIT). The view is grown the way it is there: a segment map first (meadow, water, forest, rock, snow), then
+            the world to fit it. None of its code or models are used: they need a large graphics card, and this runs in
+            the browser.
+          </li>
+          <li>
             9-8-8: Suicide Crisis Helpline.
             <a href="https://988.ca/understanding-suicide/media-guidelines">Guidance for the media</a>. The wording here
             tries to follow it.
           </li>
         </ul>
         </details>
-      </section>
-
-      <p class="small">
-        The bold line is inspired by the artist Keith Haring (1958–1990). The figures are original drawings, and the view
-        isn't a real place.
-      </p>
-
-      <p class="help small">
-        You matter, and help is there. In Canada, call or text <strong>9-8-8</strong>, any time. Elsewhere:
-        <a href="https://findahelpline.com" target="_blank" rel="noopener">findahelpline.com</a>.
-      </p>
     </main>
 
     <footer>

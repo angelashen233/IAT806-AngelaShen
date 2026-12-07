@@ -41,7 +41,8 @@ const DIARY = [
 const KNOW = [
   [0, "They come to this bench most mornings. Right now they're lying down. They're tired, and they're listening."],
   [1, "They like this view because the mountains don't ask them anything."],
-  [3, "Their name is Sam. They work at a plant nursery, and they used to love it."],
+  [2, "They're in their twenties, the age a lot of people think should be the easy part."],
+  [3, "Their name is {name}. They work at a plant nursery, and they used to love it."],
   [4, "A few weeks ago one thing went wrong, and it felt like it spread over everything else."],
   [5, "They have a sister who sends them pictures of her dog wearing hats."],
   [6, "When people ask, they say \"fine\" or \"tired\". It's what they're best at saying."],
@@ -51,11 +52,14 @@ const KNOW = [
   [12, "They're hungry again. They've gone for breakfast with a friend."],
 ];
 
+// each new person on the bench has a name of their own
+const NAMES = ["Sam", "Jordan", "Robin", "Alex", "Kai", "Morgan"];
+
 function updateKnow(layers) {
   let told = KNOW.filter(([after]) => after <= layers);
   let items = told.map(([, text]) => {
     let item = document.createElement("li");
-    item.textContent = text;
+    item.textContent = text.replace("{name}", NAMES[(sitter.who || 0) % NAMES.length]);
     return item;
   });
   if (told.length < KNOW.length) {
@@ -98,9 +102,73 @@ function showDiaryPage(page) {
   el("diary-blank").hidden = diaryOpen === DIARY.length - 1;
 }
 
+// --- the book itself, in the grass by the bench's right leg ---------------------------------
+let diaryRead = 0; // the newest page that's been seen: the ribbon flutters while there's a newer one
+
+function diaryBook() {
+  let s = sitter.size();
+  return { x: sitter.x() + 158 * s, y: sitter.y() + 50 * s, s };
+}
+
+function diaryBookAt(px, py) {
+  let { x, y, s } = diaryBook();
+  return abs(px - x) < 26 * s && abs(py - y) < 18 * s;
+}
+
+// a small closed book lying in the grass: the cover, the edge of the pages, a ribbon, and a strap
+function showDiaryBook(lit) {
+  let { x, y, s } = diaryBook();
+  let unread = diaryOpen > diaryRead;
+  push();
+  translate(x, y);
+  scale(s);
+  if (lit || unread) {
+    noStroke();
+    fill(255, 240, 190, lit ? 150 : 70 + 50 * sin(frameCount * 0.08));
+    ellipse(0, 0, 70, 44);
+  }
+  stroke(...INK_RGB);
+  strokeJoin(ROUND);
+  strokeWeight(2);
+  // the pages, seen from the side, under the cover
+  fill(250, 246, 232);
+  quad(-22, -6, 18, -10, 22, 6, -18, 10);
+  // the cover, a little skewed: it's lying flat
+  fill(122, 59, 46);
+  quad(-22, -10, 18, -14, 20, 2, -20, 6);
+  // the pages' edge lines
+  strokeWeight(0.8);
+  for (let k = 1; k <= 2; k++) line(-19, 6 + k * 1.3, 20, 2 + k * 1.3);
+  // the strap
+  strokeWeight(2);
+  line(8, -13, 10, 4);
+  // the ribbon, out of the bottom: it flutters when there's a new page
+  let flap = unread && !calm ? sin(frameCount * 0.15) * 4 : 0;
+  stroke(217, 164, 65);
+  strokeWeight(2.4);
+  noFill();
+  bezier(-8, 7, -9, 12, -12 + flap, 14, -10 + flap, 19);
+  pop();
+}
+
+function openDiary(open) {
+  el("diary").hidden = !open;
+  if (!open) return;
+  if (diaryOpen > diaryRead) diaryPage = diaryOpen; // a new page: open it there
+  diaryRead = max(diaryRead, diaryOpen);
+  showDiaryPage(diaryPage);
+  el("diary-next").focus({ preventScroll: true });
+  el("sketch-holder").scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" });
+}
+
 function setUpDiary() {
   el("diary-back").addEventListener("click", () => showDiaryPage(diaryPage - 1));
   el("diary-next").addEventListener("click", () => showDiaryPage(diaryPage + 1));
+  el("diary-close").addEventListener("click", () => openDiary(false));
+  el("diary-open").addEventListener("click", () => openDiary(true));
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !el("diary").hidden) openDiary(false);
+  });
   // the button by the question opens "Get to know them"
   el("know-them").addEventListener("click", () => {
     let box = el("know-box");

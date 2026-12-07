@@ -22,7 +22,8 @@
 //   seed      the same seed paints the same wash
 //   clip      a shape to keep the paint inside
 //   mix       how it goes onto what's there: "multiply" (a glaze) unless it says otherwise
-const WASH = { strength: 1, spread: 12, layers: 30, wet: 0, blooms: 0, grain: 0.3, seed: 1, clip: null, mix: "multiply" };
+//   density   how sharp it's painted: 1 is enough for a big soft wash like the sky, and much quicker
+const WASH = { strength: 1, spread: 12, layers: 30, wet: 0, blooms: 0, grain: 0.3, seed: 1, clip: null, mix: "multiply", density: undefined };
 
 // target: a p5 picture, or a canvas's pen (its 2D context). points: the outline. c: [r, g, b].
 function watercolour(target, points, c, how = {}) {
@@ -30,7 +31,7 @@ function watercolour(target, points, c, how = {}) {
   if (how.strength <= 0 || points.length < 3) return;
   let rnd = makeRandom(how.seed * 7919 + 17);
   let box = bounds(points, how.spread * 3 + how.wet * 2 + 4);
-  let { canvas, ctx, density } = sheet(box.w, box.h);
+  let { canvas, ctx, density } = sheet(box.w, box.h, how.density);
   ctx.translate(-box.x, -box.y);
   ctx.lineJoin = "round";
   ctx.lineWidth = 1;
@@ -113,8 +114,7 @@ function showSprite(sprite, dx = 0, dy = 0, mix = "source-over") {
 }
 
 // a sheet of paper to paint on, off the screen. Sharp on high-density screens.
-function sheet(w, h) {
-  let density = Math.min(2, window.devicePixelRatio || 1);
+function sheet(w, h, density = Math.min(2, window.devicePixelRatio || 1)) {
   let canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.ceil(w * density));
   canvas.height = Math.max(1, Math.ceil(h * density));
