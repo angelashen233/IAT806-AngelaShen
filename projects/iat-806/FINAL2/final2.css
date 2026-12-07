@@ -324,6 +324,58 @@ cite {
   }
 }
 
+/* --- their diary: a page of a lined notebook ----------------------- */
+
+#diary-count {
+  font-family: "Kalam", "Segoe Print", cursive;
+  color: #5c5c62;
+}
+
+#diary {
+  margin-top: 12px;
+  padding: 18px 22px 16px 58px;
+  border: 2px solid #101014;
+  border-radius: 255px 18px 225px 18px / 18px 225px 18px 255px;
+  background:
+    linear-gradient(90deg, transparent 42px, #f2a3a3 42px, #f2a3a3 44px, transparent 44px), /* the margin */
+    repeating-linear-gradient(transparent 0 31px, #c9d8ec 31px 32px), /* the lines */
+    #fdfdfb;
+  background-position: 0 0, 0 14px, 0 0;
+}
+
+#diary-day {
+  margin: 0 0 4px;
+  color: #5c5c62;
+}
+
+#diary-text {
+  margin: 0 0 8px;
+  font-size: 1.2rem;
+  line-height: 32px; /* one line of writing for each line on the page */
+}
+
+#diary-heard {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+  line-height: 32px;
+  color: #3d5a99;
+}
+
+#diary-heard:empty {
+  display: none;
+}
+
+#diary-blank {
+  margin: 0 0 8px;
+  color: #5c5c62;
+  font-style: italic;
+}
+
+#diary .row {
+  align-items: center;
+  justify-content: space-between;
+}
+
 /* --- practising what to say ---------------------------------------- */
 
 #practice {

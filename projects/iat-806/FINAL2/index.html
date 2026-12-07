@@ -18,11 +18,14 @@
 
     <script src="https://cdn.jsdelivr.net/npm/p5@2.3.3/lib/p5.min.js"></script>
     <script src="Garden.js"></script>
+    <script src="Watercolor.js"></script>
     <script src="Landscape.js"></script>
     <script src="Tree.js"></script>
     <script src="Sitter.js"></script>
     <script src="Butterfly.js"></script>
     <script src="Replies.js"></script>
+    <script src="Diary.js"></script>
+    <script src="Music.js" defer></script>
     <script src="sketch.js"></script>
   </head>
   <body>
@@ -77,6 +80,7 @@
         <textarea id="inspires" rows="1" maxlength="240" placeholder="Type here…"></textarea>
         <button type="submit">Reply</button>
         <button type="button" id="breathe">Breathe with them</button>
+        <button type="button" id="sound" aria-pressed="true">♪ Sound on</button>
         <p id="breathe-note" class="small" hidden>
           Six slow breaths. Go at your own pace, or only watch. If it doesn't feel good, you can stop.
         </p>
@@ -128,6 +132,26 @@
           <button type="button" id="save">Save what was shared</button>
           <button type="button" id="clear">Let them all go</button>
         </div>
+      </details>
+
+      <!-- the diary of the person on the bench (Diary.js): written for this project, not a real person's -->
+      <details>
+        <summary>Their diary <span id="diary-count" class="small"></span></summary>
+        <p class="small">
+          The person on the bench keeps a diary. They aren't a real person, and these aren't pages from a real diary:
+          they were written for this project. A new page opens with each layer of sand.
+        </p>
+        <article id="diary">
+          <p id="diary-day" class="small"></p>
+          <p id="diary-text"></p>
+          <p id="diary-heard"></p>
+          <p id="diary-blank" class="small">The next page is still blank.</p>
+          <div class="row">
+            <button type="button" id="diary-back">&larr; Earlier</button>
+            <span id="diary-where" class="small"></span>
+            <button type="button" id="diary-next">Later &rarr;</button>
+          </div>
+        </article>
       </details>
 
       <!-- the research, in general terms: hidden if someone chose to skip it -->

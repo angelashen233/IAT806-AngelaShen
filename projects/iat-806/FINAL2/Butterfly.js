@@ -2,6 +2,7 @@
 // A new one flies in from the words, lands on the person's shoulder, rests there a while,
 // and then goes to live on a flower, where anyone can find it.
 const INK_HSB = [240, 20, 8]; // the same black as the other lines
+const WING_SIZE = 24; // the size the watercolour on the wings is painted at: as big as a butterfly gets
 
 // The varieties. Each has the outline of one upper and one lower wing, and a pattern.
 // They're drawn from imagination, loosely after real ones.
@@ -76,7 +77,10 @@ class Butterfly {
     }
     this.flying = away > 6;
 
-    if (this.doing === "arriving" && !this.flying) this.doing = "resting";
+    if (this.doing === "arriving" && !this.flying) {
+      this.doing = "resting";
+      window.Music?.cue("land", this.entry.hue); // its colour chooses the note
+    }
     if (this.doing === "resting") {
       this.rested += 1;
       if (this.rested > 600) this.doing = "home"; // about ten seconds
@@ -91,11 +95,27 @@ class Butterfly {
     return dist(this.x, this.y, px, py) < max(this.size() * 1.3, 14);
   }
 
+  // The watercolour for its wings, painted once at WING_SIZE, on paper so the lines behind don't show.
+  // It's stretched as they open and close, and when the butterfly is smaller on its flower.
+  paintWings() {
+    let h = this.entry.hue;
+    let big = (outline) => outline.map(([x, y]) => [x * WING_SIZE, y * WING_SIZE]);
+    let how = { spread: 1.6, layers: 18, grain: 0.35 };
+    this.paint = {
+      upper: washSprite(big(this.upper), hsbToRgb(h, 56, 97), { ...how, seed: this.number }, PAPER),
+      lower: washSprite(big(this.lower), hsbToRgb((h + 28) % 360, 56, 97), { ...how, seed: this.number + 1 }, PAPER),
+    };
+  }
+
   // one wing, then its pattern
-  wing(outline, s, hue) {
+  wing(outline, s, hue, paint) {
+    push();
+    scale(s / WING_SIZE);
+    showSprite(paint);
+    pop();
     stroke(...INK_HSB);
     strokeWeight(2.2);
-    fill(hue, 56, 97);
+    noFill();
     beginShape();
     for (let [x, y] of outline) vertex(x * s, y * s);
     endShape(CLOSE);
@@ -130,6 +150,7 @@ class Butterfly {
     let open = this.flying ? abs(sin(frameCount * 0.3 + this.beat)) : 0.62 + 0.38 * sin(frameCount * 0.035 + this.beat);
     if (calm) open = 0.9;
     let s = this.size();
+    if (!this.paint) this.paintWings();
     push();
     translate(this.x, this.y);
     rotate(this.angle);
@@ -143,8 +164,8 @@ class Butterfly {
     for (let side of [-1, 1]) {
       push();
       scale(side * max(open, 0.12), 1);
-      this.wing(this.lower, s, (h + 28) % 360);
-      this.wing(this.upper, s, h);
+      this.wing(this.lower, s, (h + 28) % 360, this.paint.lower);
+      this.wing(this.upper, s, h, this.paint.upper);
       pop();
     }
     stroke(...INK_HSB);

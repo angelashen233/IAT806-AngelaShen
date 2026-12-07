@@ -16,10 +16,34 @@ class Tree {
     this.leaves = Array.from({ length: 5 }, (_, i) => ({ start: i * 210 + (turn > 0 ? 0 : 100), out: random(-0.2, 0.2), up: random(0.55, 0.9) }));
   }
 
-  // a place on the tree, bent by the wind: the top moves most
-  at(out, up) {
-    let bend = wind(this.x + out * this.tall) * this.tall * 0.05 * up * up;
+  // a place on the tree, bent by the wind: the top moves most. still: where it is with no wind.
+  at(out, up, still = false) {
+    let bend = still ? 0 : wind(this.x + out * this.tall) * this.tall * 0.05 * up * up;
     return [this.x + out * this.tall * this.turn + bend, this.y - up * this.tall + abs(bend) * 0.12];
+  }
+
+  trunk(still = false) {
+    return [[-0.05, 0], [-0.022, 0.3], [-0.016, 0.62], [0.016, 0.62], [0.026, 0.3], [0.055, 0]].map(([out, up]) => this.at(out, up, still));
+  }
+
+  // the outline of one clump of leaves, round its middle
+  clump(i, x = 0, y = 0) {
+    let size = CLUMPS[i][2] * this.tall;
+    return Array.from({ length: 34 }, (_, n) => {
+      let a = (n / 34) * TWO_PI;
+      let r = size * (0.86 + abs(sin(a * 4.5 + i)) * 0.2 + noise(i * 5, n * 0.5, this.tall) * 0.12);
+      return [x + cos(a) * r * 1.12, y + sin(a) * r * 0.92];
+    });
+  }
+
+  // the watercolour for the trunk and the leaves, painted once, the way they are with no wind.
+  // In show() it moves with them, and runs a little past the lines.
+  paint(light) {
+    let seed = round(this.x);
+    this.trunkPaint = washSprite(this.trunk(true), [150, 104, 74], { strength: light * 0.75, spread: 3, layers: 16, seed });
+    this.leafPaint = CLUMPS.map(([, , size], i) =>
+      washSprite(this.clump(i), this.c, { strength: light * (0.6 + (i % 3) * 0.12), spread: size * this.tall * 0.14, layers: 26, blooms: 1, seed: seed + i + 1 }),
+    );
   }
 
   show(light) {
@@ -27,10 +51,9 @@ class Tree {
     // the trunk and branches: paper first, so the lines behind don't show through
     noStroke();
     fill(...PAPER);
-    let trunk = [this.at(-0.05, 0), this.at(-0.022, 0.3), this.at(-0.016, 0.62), this.at(0.016, 0.62), this.at(0.026, 0.3), this.at(0.055, 0)];
+    let trunk = this.trunk();
     landscape.shape(trunk);
-    fill(150, 104, 74, light * 170);
-    landscape.shape(trunk);
+    showSprite(this.trunkPaint, this.at(0, 0.3)[0] - this.at(0, 0.3, true)[0], 0, "multiply");
     let thick = max(2, t * 0.011);
     for (let [a, b] of [[0, 1], [1, 2], [5, 4], [4, 3]]) penLine(...trunk[a], ...trunk[b], thick, 3, a);
     for (let [out, up, from] of [[-0.18, 0.6, 0.36], [0.18, 0.62, 0.42]]) penLine(...this.at(0, from), ...this.at(out, up), thick * 1.2, 4, up);
@@ -40,16 +63,11 @@ class Tree {
     CLUMPS.forEach(([out, up, size], i) => {
       let [x, y] = this.at(out, up);
       let flutter = calm ? 0 : sin(frameCount * 0.06 + i * 1.7) * wind(this.x) * 1.6;
-      let edge = Array.from({ length: 34 }, (_, n) => {
-        let a = (n / 34) * TWO_PI;
-        let r = size * t * (0.86 + abs(sin(a * 4.5 + i)) * 0.2 + noise(i * 5, n * 0.5, t) * 0.12);
-        return [x + cos(a) * r * 1.12 + flutter, y + sin(a) * r * 0.92];
-      });
+      let edge = this.clump(i, x + flutter, y);
       noStroke();
       fill(...PAPER);
       landscape.shape(edge);
-      fill(...this.c, light * (105 + (i % 3) * 28));
-      landscape.shape(edge);
+      showSprite(this.leafPaint[i], x + flutter, y, "multiply");
       stroke(...INK);
       strokeWeight(thick * 0.9);
       noFill();

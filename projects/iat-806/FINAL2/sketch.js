@@ -3,8 +3,8 @@
 // butterfly that lands on them and pours in a layer of sand. They talk with you, get their energy back,
 // and in the end they get up and walk off into the day. The butterflies stay for the next visitor to find.
 //
-// Landscape.js: the view. Tree.js: the trees and the wind. Sitter.js: the person. Butterfly.js: one answer. Garden.js: saves the answers.
-// Replies.js: what the person says back.
+// Landscape.js: the view. Watercolor.js: the paint under the lines. Tree.js: the trees and the wind. Sitter.js: the person. Butterfly.js: one answer. Garden.js: saves the answers.
+// Replies.js: what the person says back. Diary.js: their diary, a page for each layer of sand. Music.js: the music, which brightens as they do.
 // moments (below): practising what to say. findings: the research, in general terms. The page's words about it are in index.html.
 
 let landscape;
@@ -166,11 +166,15 @@ function draw() {
   sitter.show();
   for (let butterfly of butterflies) butterfly.show(butterfly === chosen || butterfly === hoverOn);
   landscape.showGrain();
+
+  // the music follows them (Music.js)
+  window.Music?.update({ light: landscape.light, energy: sitter.level, breath: breath(), breathing, doing: sitter.doing, pouring: sitter.pouring });
 }
 
 // shows what they say back (Replies.js), or the words for breathing
 function say(answers) {
   let landed = butterflies.filter((butterfly) => butterfly.doing !== "arriving").slice(0, sitter.who * sitter.toFill + answers);
+  updateDiary(landed.slice(sitter.who * sitter.toFill)); // a new page for each layer of sand (Diary.js)
   let words = sitter.doing === "gone" ? "(They got up, and went to have breakfast with a friend. There's room on the bench for someone else.)" : replyTo(answers, landed);
   let note = sitter.doing === "gone" && !breathing;
   if (breathing) words = breathWords();
@@ -215,6 +219,8 @@ function share() {
   if (!inspires) return;
   butterflies.push(new Butterfly(garden.add("", inspires), true));
   landscape.paint(morning());
+  window.Music?.duck(false);
+  window.Music?.cue("send");
   clearForm();
   updatePage();
   el("thanks").textContent = "Thank you. Your butterfly is on its way to them, with your sand.";
@@ -224,6 +230,7 @@ function share() {
 function clearForm() {
   el("inspires").value = "";
   el("care").hidden = true;
+  window.Music?.duck(false);
 }
 
 // Shows what someone shared, right where it was clicked: beside the butterfly in the drawing,
@@ -368,6 +375,7 @@ function setUpPage() {
     if (distress.test(clean("inspires"))) {
       el("care").hidden = false;
       el("care").focus();
+      window.Music?.duck(true); // the music steps back while the page offers help
       return;
     }
     share();
@@ -377,6 +385,7 @@ function setUpPage() {
   el("care-share").addEventListener("click", share);
 
   showMoment(0);
+  setUpDiary();
   el("practice-next").addEventListener("click", () => {
     showMoment(moment === moments.length ? 0 : moment + 1);
     el("practice-says").focus();

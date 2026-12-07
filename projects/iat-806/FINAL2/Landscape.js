@@ -1,4 +1,4 @@
-// The view, drawn like my sketch: a few marker lines on paper.
+// The view, drawn like my sketch: a few marker lines on paper, with watercolour under them (Watercolor.js).
 // It starts with no colour. Every answer adds a little, and a flower where its butterfly lives.
 const INK = [16, 16, 20];
 const PAPER = [253, 253, 251];
@@ -52,6 +52,73 @@ class Landscape {
     return max(0, (width - 1040) / 2);
   }
 
+  // a place in the view: x from 0 to 1 across it, y in heights above the horizon
+  at([x, y]) {
+    let start = this.left();
+    return [start + x * (width - start * 2), this.horizon() - y * height];
+  }
+
+  // the mountains are one line. up stretches them as they breathe.
+  ridge(up = 1) {
+    return [[0.02, 0], [0.16, 0.13], [0.24, 0.08], [0.5, 0.4], [0.7, 0.14], [0.82, 0.25], [0.98, 0]].map(([x, y]) => this.at([x, y * up]));
+  }
+
+  // all the sky above the mountains: the sun is kept inside it, so it sets behind them
+  aboveRidge(up = 1) {
+    return [[0, this.horizon()], ...this.ridge(up), [width, this.horizon()], [width, 0], [0, 0]];
+  }
+
+  // the sun comes up a little with every answer
+  sunAt() {
+    return this.at([0.2, 0.06 + this.light * 0.26]);
+  }
+
+  // The watercolour under the lines (Watercolor.js). Sky, sun, lake and meadow are on one sheet, the
+  // mountains on another, because they breathe and are stretched a little every frame.
+  // There's more paint as more people answer.
+  paintWashes() {
+    let light = this.light;
+    let start = this.left();
+    let wide = width - start * 2;
+    let base = this.horizon();
+    let at = (point) => this.at(point);
+    this.washes = sheet(width, height);
+    this.hills = sheet(width, height);
+    if (light <= 0) return;
+    let pen = this.washes.ctx;
+
+    // the sky, wet-in-wet: blue at the top, running into a warm glow above the horizon
+    let sky = [[start + wide * 0.01, height * 0.03], [start + wide * 0.99, height * 0.05], [start + wide * 0.99, base], [start + wide * 0.01, base]];
+    watercolour(pen, sky, [176, 204, 236], { strength: light * 0.6, spread: 28, layers: 24, wet: 8, grain: 0.25, seed: 1 });
+    let glow = [[start + wide * 0.02, base - height * 0.25], [start + wide * 0.6, base - height * 0.17], [start + wide * 0.98, base - height * 0.12], [start + wide * 0.98, base], [start + wide * 0.02, base]];
+    watercolour(pen, glow, [253, 218, 178], { strength: light * 0.65, spread: 30, layers: 24, wet: 12, grain: 0.2, seed: 2 });
+
+    // the sun and the light round it, behind the mountains
+    let [sx, sy] = this.sunAt();
+    let size = height * 0.052;
+    let clip = this.aboveRidge();
+    watercolour(pen, oval(sx, sy, size * 2.4), [255, 226, 160], { strength: light * 0.7, spread: size * 0.5, layers: 20, wet: 14, grain: 0.15, clip, seed: 3 });
+    watercolour(pen, oval(sx, sy, size), [250, 190, 60], { strength: light, spread: 4, layers: 30, blooms: 1, clip, seed: 4 });
+
+    // the meadow, all the way across, with a cool shadow under the bench
+    let meadow = [[8, base + height * 0.075], [width * 0.35, base + height * 0.09], [width * 0.7, base + height * 0.08], [width - 8, base + height * 0.07], [width - 8, height - 6], [8, height - 6]];
+    watercolour(pen, meadow, [168, 204, 122], { strength: light * 0.5, spread: 24, layers: 24, wet: 3, blooms: 3, seed: 12 });
+    let s = sitter.size();
+    watercolour(pen, oval(sitter.x() - 8 * s, sitter.y() + 64 * s, 150 * s, 12 * s), [130, 140, 180], { strength: light * 0.45, spread: 6, layers: 18, seed: 13 });
+
+    // the lake, the mountains' shadow in it, and the sun's path across it
+    watercolour(pen, [[0.02, 0], [0.1, -0.07], [0.3, -0.1], [0.6, -0.085], [0.82, -0.09], [0.92, -0.06], [0.98, 0]].map(at), [110, 190, 215], { strength: light, spread: 9, blooms: 1, seed: 9 });
+    watercolour(pen, [[0.3, 0], [0.72, 0], [0.64, -0.045], [0.4, -0.05]].map(at), [120, 140, 200], { strength: light * 0.4, spread: 8, layers: 18, wet: 4, seed: 10 });
+    watercolour(pen, [[sx - size * 0.9, base + 4], [sx + size * 0.9, base + 4], [sx + size * 0.5, base + height * 0.085], [sx - size * 0.5, base + height * 0.085]], [250, 200, 90], { strength: light * 0.5, spread: 6, layers: 18, wet: 5, seed: 11 });
+
+    // the mountains, and a darker glaze on the sides that face away from the sun
+    let hills = this.hills.ctx;
+    watercolour(hills, this.ridge(), [150, 165, 220], { strength: light * 0.85, spread: 12, layers: 36, blooms: 2, seed: 5 });
+    [[[0.5, 0.4], [0.7, 0.14], [0.66, 0], [0.54, 0]], [[0.82, 0.25], [0.98, 0], [0.86, 0]], [[0.16, 0.13], [0.24, 0.08], [0.21, 0]]].forEach((side, i) =>
+      watercolour(hills, side.map(at), [110, 118, 190], { strength: light * 0.45, spread: 8, layers: 24, seed: 6 + i }),
+    );
+  }
+
   paint(brightness) {
     this.light = brightness;
     if (!this.grain) this.makeGrain();
@@ -76,6 +143,7 @@ class Landscape {
     let base = this.horizon();
     let g = (this.still = createGraphics(width, height));
     g.strokeCap(ROUND);
+    this.paintWashes();
 
     // pine trees on the far shore, at both ends of the lake
     let many = 4 + round(this.light * 12);
@@ -84,9 +152,8 @@ class Landscape {
       let tall = height * random(0.055, 0.1);
       let foot = base + 2;
       let half = tall * 0.27;
-      g.noStroke();
-      g.fill(70, 132, 104, this.light * 170);
-      g.triangle(x - half * 1.1, foot - tall * 0.14, x + 2, foot - tall, x + half * 1.2, foot - tall * 0.1);
+      let needles = [[x - half * 1.1, foot - tall * 0.14], [x + 2, foot - tall], [x + half * 1.2, foot - tall * 0.1]];
+      watercolour(g, needles, [70, 132, 104], { strength: this.light * 0.8, spread: 3, layers: 14, grain: 0.3, seed: 40 + i });
       penLine(x, foot, x, foot - tall, 2.2, 2, i, g);
       for (let n = 1; n <= 4; n++) {
         let y = foot - tall * (1 - n * 0.21);
@@ -102,9 +169,8 @@ class Landscape {
       let x = random(14, width - 14);
       let y = random(height * 0.79, height - 10);
       if (abs(x - sitter.x()) < 185 * sitter.size()) continue;
-      g.noStroke();
-      g.fill(126, 178, 96, this.light * 110);
-      g.ellipse(x, y, random(34, 70), random(6, 12));
+      let [w, h] = [random(34, 70), random(6, 12)];
+      watercolour(g, oval(x, y, w / 2, h / 2, 16), [126, 178, 96], { strength: this.light * 0.6, spread: 5, layers: 12, seed: 80 + i });
       this.tufts.push({ x: x, y: y, blades: [-5, -1, 3, 7].map((lean) => [lean, random(9, 17)]) });
     }
 
@@ -115,6 +181,7 @@ class Landscape {
       new Tree(side, height * 0.83, tall, [128, 180, 92], 1),
       new Tree(width - side, height * 0.86, tall * 0.88, [244, 166, 186], -1),
     ];
+    for (let tree of this.trees) tree.paint(this.light);
 
     // quick strokes of shade under the bench
     let s = sitter.size();
@@ -209,17 +276,31 @@ class Landscape {
     };
     strokeJoin(ROUND);
     strokeCap(ROUND);
+    let up = 1 + breath() * 0.035; // how much the mountains have breathed in
 
-    // the sun comes up a little with every answer
-    let sun = at([0.2, 0.06 + this.light * 0.26]);
+    // the watercolour goes on first, under all the lines, like glazes: the mountains breathe with the rest
+    push();
+    drawingContext.globalCompositeOperation = "multiply";
+    drawingContext.drawImage(this.washes.canvas, 0, 0, width, height);
+    translate(0, base);
+    scale(1, up);
+    translate(0, -base);
+    drawingContext.drawImage(this.hills.canvas, 0, 0, width, height);
+    pop();
+
+    // the sun comes up a little with every answer, and is hidden where it's behind the mountains
+    let sun = this.sunAt();
     let sunSize = height * (0.052 + breath() * 0.01);
     let round = (r, turn) => Array.from({ length: 25 }, (_, i) => [sun[0] + cos((i / 24) * turn) * (r + i * 0.15), sun[1] + sin((i / 24) * turn) * r]);
-    this.wash(round(sunSize, TWO_PI), [250, 190, 60]);
+    push();
+    trace(drawingContext, this.aboveRidge(up));
+    drawingContext.clip();
     this.ink(3);
     noFill();
     beginShape();
     for (let point of round(sunSize, TWO_PI * 1.06)) vertex(...shaky(...point, 4)); // it doesn't quite meet
     endShape();
+    pop();
 
     // clouds, drifting very slowly
     for (let [x, y, size, pace] of [[0.3, 0.05, 1, 0.0021], [0.8, 0.12, 0.72, 0.0016]]) {
@@ -238,32 +319,25 @@ class Landscape {
       roughLine(bx, by + 2, bx + 10, by - 5 - flap, 2);
     }
 
-    // the mountains are one line
-    let ridge = [[0.02, 0], [0.16, 0.13], [0.24, 0.08], [0.5, 0.4], [0.7, 0.14], [0.82, 0.25], [0.98, 0]].map(([x, y]) => at([x, y * (1 + breath() * 0.035)])); // they breathe too
-    noStroke();
-    fill(...PAPER); // hides the part of the sun that's behind them
-    this.shape(ridge);
-    this.wash(ridge, [150, 165, 220]);
-    // snow: white paper on the tops
+    // the mountains are one line. They breathe too.
+    let ridge = this.ridge(up);
+    // snow: the paint lifted off the tops, back to white paper
     for (let [x, y, s] of [[0.5, 0.4, 1], [0.82, 0.25, 0.6]]) {
       let snow = [[-0.065, -0.08], [-0.025, -0.055], [0, -0.09], [0.03, -0.055], [0.051, -0.068]];
-      let points = snow.map(([dx, dy]) => at([x + dx * s, (y + dy * s) * (1 + breath() * 0.035)]));
+      let points = snow.map(([dx, dy]) => at([x + dx * s, (y + dy * s) * up]));
       noStroke();
-      fill(...PAPER);
-      this.shape([at([x, y * (1 + breath() * 0.035)]), ...points]);
+      fill(...PAPER, 235);
+      this.shape([at([x, y * up]), ...points]);
       pen(points, 2.6);
     }
     pen(ridge, 4.5, 7);
     // a few strokes for the side that's in shadow
     this.ink(1.7);
     for (let [x, y, long] of [[0.545, 0.27, 0.11], [0.575, 0.235, 0.12], [0.605, 0.2, 0.1], [0.635, 0.165, 0.08], [0.855, 0.16, 0.07], [0.88, 0.12, 0.06], [0.2, 0.08, 0.04]]) {
-      let up = 1 + breath() * 0.035;
       roughLine(...at([x, y * up]), ...at([x - 0.022, (y - long) * up]), 4, x * 9);
     }
 
     // the lake
-    let shore = [[0.02, 0], [0.1, -0.07], [0.3, -0.1], [0.6, -0.085], [0.82, -0.09], [0.92, -0.06], [0.98, 0]].map(at);
-    this.wash(shore, [110, 190, 215]);
     pen([at([0.02, 0]), at([0.98, 0])], 4, 6);
     for (let [x, y, long] of [[0.12, 0.03, 0.07], [0.72, 0.035, 0.08], [0.84, 0.06, 0.05]]) {
       let drift = calm ? 0 : sin(frameCount * 0.015 + x * 20) * 6;
@@ -292,45 +366,6 @@ class Landscape {
       let { x, y } = butterfly.flower();
       this.showFlower(x, y, (butterfly.entry.spot || 0) % 4, butterfly.entry.hue);
     }
-  }
-
-  // Watercolour: thin layers that don't quite line up, and a darker edge where the paint dries.
-  // There's more paint as more people answer.
-  wash(points, c) {
-    if (this.light === 0) return;
-    let edge = [];
-    points.forEach(([x1, y1], i) => {
-      let [x2, y2] = points[(i + 1) % points.length];
-      let parts = max(1, ceil(dist(x1, y1, x2, y2) / 22));
-      for (let n = 0; n < parts; n++) edge.push([lerp(x1, x2, n / parts), lerp(y1, y2, n / parts)]);
-    });
-    for (let i = 0; i < 5; i++) {
-      if (i < 4) noStroke();
-      else stroke(...c, 40 * this.light);
-      strokeWeight(5);
-      fill(...c, 8 + this.light * 30);
-      this.shape(edge.map(([x, y]) => shaky(x, y, 9 + i * 5, 30 + i * 3)));
-    }
-    noStroke();
-    // pools of paint, inside the shape
-    push();
-    drawingContext.beginPath();
-    edge.forEach(([x, y]) => drawingContext.lineTo(x, y));
-    drawingContext.closePath();
-    drawingContext.clip();
-    let xs = points.map(([x]) => x);
-    let ys = points.map(([, y]) => y);
-    for (let i = 0; i < 12; i++) {
-      let [x, y] = [lerp(min(xs), max(xs), noise(i * 9.1, 3) * 1.6 - 0.3), lerp(min(ys), max(ys), noise(i * 7.3, 8) * 1.6 - 0.3)];
-      let r = (max(ys) - min(ys)) * (0.15 + noise(i * 5) * 0.4);
-      fill(...c, this.light * 20);
-      this.shape(Array.from({ length: 28 }, (_, n) => {
-        let a = (n / 28) * TWO_PI;
-        let far = r * (0.6 + noise(cos(a) + 5, sin(a) + 5, i) * 0.9);
-        return [x + cos(a) * far * 1.5, y + sin(a) * far];
-      }));
-    }
-    pop();
   }
 
   ink(thick) {
