@@ -9,9 +9,9 @@
 
 const DIARY = [
   ["Monday, I think",
-    "Came to the bench again. I can't remember the last time I was hungry. Everyone asks how I am and I say tired. It isn't a lie. It just isn't the whole thing. The mountains don't ask anything. I like that about them."],
+    "Came to the meadow again. I can't remember the last time I was hungry. Everyone asks how I am and I say tired. It isn't a lie. It just isn't the whole thing. The mountains don't ask anything. I like that about them."],
   ["Tuesday",
-    "Lay down on the bench instead of sitting. A butterfly landed on my shoulder and stayed, like it had nowhere better to be. Me neither."],
+    "Lay down in the grass instead of sitting on the bench. A butterfly landed on my shoulder and stayed, like it had nowhere better to be. Me neither."],
   ["Wednesday",
     "Somebody left words in the meadow. I read them twice. I didn't feel anything, but I read them twice, which is more than I've done with anything this week."],
   ["Thursday",
@@ -33,13 +33,13 @@ const DIARY = [
   ["Friday",
     "Not fixed. I don't think fixed is a thing. But there was more of me today than yesterday, and other people's words are mixed in with mine like sand, every colour."],
   ["Saturday morning",
-    "Hungry! Actually hungry. Going for breakfast with a friend. I'll leave the bench for whoever needs it next. If that's you: hello. The butterflies stay. So do the mountains. So did I."],
+    "Hungry! Actually hungry. Going for breakfast with a friend. I'll leave this spot in the grass for whoever needs it next. If that's you: hello. The butterflies stay. So do the mountains. So did I."],
 ];
 
 // Getting to know them. Like the diary, they aren't a real person. They share a little more with each layer
 // of sand, the way people open up once they feel listened to. [how many layers, what they tell you]
 const KNOW = [
-  [0, "They come to this bench most mornings. Right now they're lying down. They're tired, and they're listening."],
+  [0, "They come to this meadow most mornings. Right now they're lying down. They're tired, and they're listening."],
   [1, "They like this view because the mountains don't ask them anything."],
   [2, "They're in their twenties, the age a lot of people think should be the easy part."],
   [3, "Their name is {name}. They work at a plant nursery, and they used to love it."],

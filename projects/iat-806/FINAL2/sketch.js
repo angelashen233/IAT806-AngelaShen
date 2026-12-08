@@ -58,7 +58,8 @@ let turnedAt = -1e6; // when the view last went round the join, in milliseconds
 function wrapYaw(yaw) {
   if (yaw <= YAW_MAX && yaw >= -YAW_MAX) return yaw;
   let round = yaw > YAW_MAX ? -2 * YAW_MAX : 2 * YAW_MAX;
-  cam.yaw += round; // the camera jumps with it, so it doesn't sweep all the way back across
+  // the camera jumps with it, so it doesn't sweep all the way back across (but never past the painted edge)
+  cam.yaw = constrain(cam.yaw + round, -YAW_MAX - 0.1, YAW_MAX + 0.1);
   if (press) press.yaw += round;
   turnedAt = millis();
   return yaw + round;
@@ -334,6 +335,7 @@ function draw() {
   updateWoods();
   for (let butterfly of butterflies) if (butterfly.doing === "home") showLeaf(butterfly, butterfly === near?.leaf || butterfly === skyWord?.butterfly);
   showWoods(near?.kind); // the squirrel, its cone, and a word floating up to a cloud (Woods.js)
+  showInsects(); // dragonflies, little wild butterflies and bees (Insects.js)
   for (let butterfly of butterflies) butterfly.show(butterfly === chosen || butterfly === hoverOn);
   pop();
   landscape.showGrain();
@@ -358,7 +360,7 @@ function draw() {
 function say(answers) {
   let landed = butterflies.filter((butterfly) => butterfly.doing !== "arriving").slice(0, sitter.who * sitter.toFill + answers);
   updateDiary(landed.slice(sitter.who * sitter.toFill)); // a new page for each layer of sand (Diary.js)
-  let words = sitter.doing === "gone" ? "(They got up, and went to have breakfast with a friend. There's room on the bench for someone else.)" : replyTo(answers, landed);
+  let words = sitter.doing === "gone" ? "(They got up, and went to have breakfast with a friend. There's room in the grass for someone else.)" : replyTo(answers, landed);
   let note = sitter.doing === "gone" && !breathing;
   if (breathing) words = breathWords();
   if (words === saying) return;
@@ -397,7 +399,7 @@ function chat(from, text) {
       el("chat-typing").hidden = true;
     }
     // a line between people on the bench
-    if (from === "them" && lastPerson !== null && lastPerson !== whoNow()) post("note", "Someone new sits down on the bench.");
+    if (from === "them" && lastPerson !== null && lastPerson !== whoNow()) post("note", "Someone new lies down in the grass.");
     if (from === "them") lastPerson = whoNow();
     post(from, text);
   });

@@ -92,6 +92,19 @@ function treeAt(px, py) {
   return landscape.trees.find((tree) => tree.contains(px, py)) ?? null;
 }
 
+// the nearest plant (the one furthest forward) under the pointer (Plants.js)
+function plantAt(px, py) {
+  let found = null;
+  for (let plant of landscape.plants) if (plant.contains(px, py) && (!found || plant.y > found.y)) found = plant;
+  return found;
+}
+
+function touchPlant(plant) {
+  plant.shake();
+  window.Music?.cue("rustle");
+  skyNote(plant.note());
+}
+
 function shakeTree(tree) {
   tree.shake();
   window.Music?.cue("rustle");
@@ -234,6 +247,10 @@ function woodsAt(px, py) {
   if (leaf) return { kind: "leaf", leaf };
   let cloud = cloudAt(px, py);
   if (cloud >= 0) return { kind: "cloud", cloud };
+  let insect = insectAt(px, py); // a dragonfly, a little butterfly or a bee (Insects.js)
+  if (insect) return { kind: "insect", insect };
+  let plant = plantAt(px, py); // a plant is in front of the trunk it grows by
+  if (plant) return { kind: "plant", plant };
   let tree = treeAt(px, py);
   if (tree) return { kind: "tree", tree };
   return null;
@@ -248,4 +265,6 @@ function clickWoods(found) {
   if (found.kind === "leaf") sendWordUp(found.leaf);
   if (found.kind === "cloud") openCloud(found.cloud);
   if (found.kind === "tree") shakeTree(found.tree);
+  if (found.kind === "plant") touchPlant(found.plant);
+  if (found.kind === "insect") skyNote(found.insect.title());
 }

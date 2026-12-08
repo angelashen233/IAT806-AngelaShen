@@ -32,7 +32,7 @@ const THEMES = [
     gist: ["being outside, somewhere bigger than you","a place that doesn’t ask anything of you"],
     low: ["{said}. Like this view, maybe.", "{said}. I can see a bit of that from here."],
     mid: ["{said}. I work with plants. I used to notice them more.", "{said}. The lake looks different when you say that."],
-    high: ["{said}. I want to walk by the water after this.", "{said}. I'm going to go outside more. Not only to this bench."],
+    high: ["{said}. I want to walk by the water after this.", "{said}. I'm going to go outside more. Not only to this meadow."],
   },
   {
     words: /\b(dogs?|cats?|pets?|puppy|puppies|kittens?|horses?|animals?)\b/i,
@@ -65,7 +65,7 @@ const THEMES = [
   {
     words: /\b(god|faith|pray\w*|church|mosque|temple|spirit\w*|grace|meaning|purpose|believ\w*)\b/i,
     gist: ["something bigger than you","not having to hold everything up alone"],
-    low: ["{said}. Something bigger than this bench. Hm.", "{said}. I'll sit with that."],
+    low: ["{said}. Something bigger than this meadow. Hm.", "{said}. I'll sit with that."],
     mid: ["{said}. My grandmother used to say something like that.", "{said}. It helps to think you're not the only thing holding everything up."],
     high: ["{said}. I think I needed to hear that today.", "{said}. Thank you for sharing something that close."],
   },

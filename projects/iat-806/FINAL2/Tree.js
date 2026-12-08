@@ -752,6 +752,14 @@ class Broadleaf extends Woody {
       fill(...PAPER);
       landscape.shape(outline);
       showSprite(this.clumpPaint[k], this.bend(c.up) + flutter, 0, "multiply");
+      // its underside, out of the sun, is darker, so it looks round
+      let [cx, cy] = this.at(c.out, c.up);
+      let r = c.r * t;
+      noStroke();
+      fill(30, 52, 34, 22 + 36 * light);
+      ellipse(cx + flutter, cy + r * 0.32, r * 1.35, r * 0.62);
+      fill(255, 250, 220, 40 * light); // and a little light along its top
+      ellipse(cx + flutter - r * 0.15, cy - r * 0.38, r * 0.9, r * 0.32);
       stroke(...INK);
       strokeWeight(thick * 0.6);
       noFill();
@@ -761,8 +769,6 @@ class Broadleaf extends Woody {
       endShape();
       // a few leaves inside: a maple's open v's, small leaves for an alder or a birch, an oak's lobes
       strokeWeight(thick * 0.4);
-      let [cx, cy] = this.at(c.out, c.up);
-      let r = c.r * t;
       for (let n = 0; n < 3; n++) {
         let lx = cx + flutter + (n - 1) * r * 0.45;
         let ly = cy + ((n % 2) - 0.3) * r * 0.35;

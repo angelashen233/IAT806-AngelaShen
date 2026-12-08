@@ -686,6 +686,7 @@ class Landscape {
       let half = thing.tall * (thing.sp.bush ? 1.2 : 0.6); // bushes are wider than they're tall
       if (thing.x + fx + half < 0 || thing.x + fx - half > width) continue;
       this.ready(thing);
+      groundShadow(thing.x + thing.tall * 0.04, thing.y + 2, thing.tall * (thing.sp.bush ? 0.9 : 0.32), thing.tall * 0.035, this.light);
       thing.show(this.light);
     }
 

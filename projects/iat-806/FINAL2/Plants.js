@@ -11,7 +11,7 @@
 
 const PLANTS = {
   "sword fern": "Polystichum munitum",
-  moss: "Hylocomium splendens, step moss",
+  "step moss": "Hylocomium splendens",
   "western trillium": "Trillium ovatum",
   bunchberry: "Cornus canadensis",
   "skunk cabbage": "Lysichiton americanus",
@@ -25,13 +25,30 @@ const PLANTS = {
   "tall grass": "bunchgrass",
 };
 
+// what clicking one tells you
+const PLANT_FACTS = {
+  "sword fern": "Each leaflet has a little thumb at its base, like the hilt of a sword. It stays green all winter.",
+  "step moss": "It grows one new step each year, so you can count its age, like a tree's rings.",
+  "western trillium": "It opens white in early spring and turns pink as it ages.",
+  bunchberry: "A tiny dogwood. Its flowers spring open in less than a millisecond and fling their pollen into the air.",
+  "skunk cabbage": "One of the first things to bloom in the wet spring woods. Its musky smell calls in beetles.",
+  sedge: "Sedges have edges: their stems are three-sided, unlike a grass's round ones.",
+  cattail: "Red-winged blackbirds nest in them, and their fluff once stuffed pillows.",
+  horsetail: "Its family is older than the dinosaurs.",
+  "Columbia lily": "Orange, spotted, and nodding. Its bulbs were a food for many First Nations in B.C.",
+  "chocolate lily": "Its bells are checkered brown and green. It grows in the meadows under Garry oaks.",
+  "avalanche lily": "It blooms right at the edge of the melting snow, high in the mountains.",
+  "common camas": "Its blue meadows were tended and harvested for their bulbs by Coast Salish peoples for thousands of years.",
+  "tall grass": "Bunchgrass grows in tufts, and its deep roots hold the dry hillsides together.",
+};
+
 // where each grows, and how often, in each kind of place
 const PLANT_MIX = {
   trunk: {
-    coast: { "sword fern": 5, moss: 4, "western trillium": 2, bunchberry: 1 },
-    "dry coast": { "sword fern": 3, moss: 2, "western trillium": 2, bunchberry: 1 },
-    rockies: { moss: 3, bunchberry: 3, "sword fern": 1 },
-    interior: { moss: 2, bunchberry: 2, "sword fern": 1 },
+    coast: { "sword fern": 5, "step moss": 4, "western trillium": 2, bunchberry: 1 },
+    "dry coast": { "sword fern": 3, "step moss": 2, "western trillium": 2, bunchberry: 1 },
+    rockies: { "step moss": 3, bunchberry: 3, "sword fern": 1 },
+    interior: { "step moss": 2, bunchberry: 2, "sword fern": 1 },
   },
   water: {
     coast: { "skunk cabbage": 3, sedge: 3, cattail: 2, horsetail: 2 },
@@ -71,6 +88,31 @@ function bendLine(x, y, long, angle, bend = 0, steps = 6) {
   return points;
 }
 
+// a blade of grass or a long leaf: wide at the bottom, narrowing to a point, bending as it goes
+function blade(x, y, long, angle, bend, wide) {
+  let spine = bendLine(x, y, long, angle, bend, 6);
+  let side = (sign) =>
+    spine.map(([px, py], i) => {
+      let [nx, ny] = spine[min(i + 1, spine.length - 1)];
+      let [qx, qy] = spine[max(i - 1, 0)];
+      let [dx, dy] = [nx - qx, ny - qy];
+      let d = Math.hypot(dx, dy) || 1;
+      let w = wide * (1 - i / (spine.length - 1)) * sign;
+      return [px - (dy / d) * w, py + (dx / d) * w];
+    });
+  beginShape();
+  for (let p of side(1)) vertex(...p);
+  for (let p of side(-1).reverse()) vertex(...p);
+  endShape(CLOSE);
+}
+
+// a soft shadow on the ground under something, so it sits in the meadow
+function groundShadow(x, y, wide, deep, light) {
+  noStroke();
+  fill(70, 90, 60, 18 + 30 * light);
+  ellipse(x, y, wide, deep);
+}
+
 function polyline(points) {
   beginShape();
   for (let p of points) vertex(...p);
@@ -104,7 +146,7 @@ class Plant {
     this.turn = random() < 0.5 ? 1 : -1;
     this.r = Array.from({ length: 24 }, () => random()); // its own small differences
     // how tall and how wide it is, for knowing when it's out of sight
-    let tall = { cattail: 95, "Columbia lily": 75, "common camas": 55, "tall grass": 50, horsetail: 45, "skunk cabbage": 45, "sword fern": 42, sedge: 34, "chocolate lily": 42, "avalanche lily": 34, "western trillium": 26, bunchberry: 12, moss: 10 }[name];
+    let tall = { cattail: 95, "Columbia lily": 75, "common camas": 55, "tall grass": 50, horsetail: 45, "skunk cabbage": 45, "sword fern": 42, sedge: 34, "chocolate lily": 42, "avalanche lily": 34, "western trillium": 26, bunchberry: 12, "step moss": 10 }[name];
     this.tall = tall * size;
     this.half = max(30, tall * 0.7) * size;
   }
@@ -113,11 +155,28 @@ class Plant {
     return (/^[aeiou]/i.test(this.name) ? "An " : "A ") + this.name + " (" + PLANTS[this.name] + ")";
   }
 
+  // what you learn when you click it
+  note() {
+    return this.title() + ". " + PLANT_FACTS[this.name];
+  }
+
+  contains(px, py) {
+    return abs(px - this.x) < this.half * 0.75 && py < this.y + 6 && py > this.y - this.tall - 6;
+  }
+
+  // clicked: it springs back and forth, less each time
+  shake() {
+    this.shook = frameCount;
+  }
+
   show(light) {
     let r = this.r;
+    groundShadow(this.x, this.y + 1, this.half * 1.2, 7 * this.s, light);
     push();
     translate(this.x, this.y);
-    let lean = calm ? 0 : sin(frameCount * 0.03 + this.x * 0.03) * wind(this.x) * 0.06;
+    let age = frameCount - (this.shook ?? -1e6);
+    let spring = calm || age > 90 ? 0 : sin(age * 0.5) * exp(-age / 22) * 0.3;
+    let lean = (calm ? 0 : sin(frameCount * 0.03 + this.x * 0.03) * wind(this.x) * 0.06) + spring;
     rotate(lean);
     scale(this.s * this.turn, this.s);
     strokeCap(ROUND);
@@ -152,7 +211,7 @@ class Plant {
         }
         break;
       }
-      case "moss": {
+      case "step moss": {
         // a soft cushion, with the stipple of its little stems
         fill(...plantTint([112, 150, 58], light));
         ink(1.2);
@@ -205,23 +264,22 @@ class Plant {
         break;
       }
       case "sedge": {
-        // a fountain of thin blades
-        noFill();
-        stroke(...pale);
-        strokeWeight(2.2);
-        for (let k = 0; k < 14; k++) polyline(bendLine(0, 0, 24 + r[k] * 14, (k / 13 - 0.5) * 1.3, (k / 13 - 0.5) * 1.1, 5));
-        ink(1);
-        for (let k = 0; k < 14; k += 3) polyline(bendLine(0, 0, 24 + r[k] * 14, (k / 13 - 0.5) * 1.3, (k / 13 - 0.5) * 1.1, 5));
+        // a fountain of narrow blades, the inner ones darker
+        ink(0.8);
+        for (let k = 0; k < 14; k++) {
+          let middle = 1 - abs(k / 13 - 0.5) * 2;
+          fill(...plantTint([126 - middle * 30, 146 - middle * 16, 78], light));
+          blade((k - 6.5) * 0.6, 0, 24 + r[k] * 14 + middle * 8, (k / 13 - 0.5) * 1.3, (k / 13 - 0.5) * 1.2, 1.8);
+        }
         break;
       }
       case "cattail": {
         // tall flat blades, and a brown head on a stalk, with its spike above
-        noFill();
-        stroke(...green);
-        strokeWeight(3);
-        for (let k = 0; k < 5; k++) polyline(bendLine(-3 + k * 1.5, 0, 70 + r[k] * 24, (k / 4 - 0.5) * 0.4, (k / 4 - 0.5) * 0.5, 6));
-        ink(1.3);
-        for (let k = 0; k < 5; k += 2) polyline(bendLine(-3 + k * 1.5, 0, 70 + r[k] * 24, (k / 4 - 0.5) * 0.4, (k / 4 - 0.5) * 0.5, 6));
+        ink(1);
+        for (let k = 0; k < 6; k++) {
+          fill(...plantTint([82 + k * 8, 128 + k * 4, 72], light));
+          blade(-4 + k * 1.6, 0, 66 + r[k] * 28, (k / 5 - 0.5) * 0.45, (k / 5 - 0.5) * (r[k + 8] < 0.3 ? 1.4 : 0.5), 3);
+        }
         let heads = r[6] < 0.5 ? 1 : 2;
         for (let k = 0; k < heads; k++) {
           let x = k ? 6 : -1;
@@ -304,10 +362,9 @@ class Plant {
       }
       case "common camas": {
         // grassy leaves, and a stalk of blue-violet stars, opening from the bottom up
-        noFill();
-        stroke(...green);
-        strokeWeight(2);
-        for (let k = 0; k < 4; k++) polyline(bendLine(0, 0, 26 + r[k] * 8, (k / 3 - 0.5) * 0.9, (k / 3 - 0.5) * 0.7, 4));
+        fill(...green);
+        ink(0.9);
+        for (let k = 0; k < 4; k++) blade(0, 0, 26 + r[k] * 8, (k / 3 - 0.5) * 0.9, (k / 3 - 0.5) * 0.7, 2.2);
         ink(1.3);
         line(0, 0, 0, -52);
         fill(...plantTint([118, 112, 206], light));
@@ -328,10 +385,11 @@ class Plant {
       }
       default: {
         // tall grass: a clump of blades, and seed heads on long stems
-        noFill();
-        stroke(...pale);
-        strokeWeight(2);
-        for (let k = 0; k < 9; k++) polyline(bendLine(0, 0, 26 + r[k] * 16, (k / 8 - 0.5) * 1.1, (k / 8 - 0.5) * 0.8, 5));
+        ink(0.8);
+        for (let k = 0; k < 11; k++) {
+          fill(...plantTint(k % 3 ? [150, 162, 92] : [176, 170, 104], light)); // some blades already drying
+          blade((k - 5) * 0.8, 0, 26 + r[k] * 18, (k / 10 - 0.5) * 1.2, (k / 10 - 0.5) * 1.1, 1.7);
+        }
         ink(1);
         for (let k = 0; k < 3; k++) {
           let stem = bendLine(0, 0, 44 + r[10 + k] * 10, (k - 1) * 0.18, (k - 1) * 0.3, 5);
@@ -362,7 +420,7 @@ function growPlants(trees, forest, reach) {
     }
   }
   for (let x = -reach; x < width + reach; x += random(50, 130)) {
-    if (clear(x)) plants.push(new Plant(pickPlant("water", forest), x, height * random(0.7, 0.735), size * random(0.75, 1.05)));
+    if (clear(x)) plants.push(new Plant(pickPlant("water", forest), x, height * random(0.668, 0.7), size * random(0.7, 0.95)));
   }
   for (let x = -reach; x < width + reach; x += random(60, 150)) {
     if (clear(x)) plants.push(new Plant(pickPlant("meadow", forest), x, height * random(0.76, 0.95), size * random(0.85, 1.2)));

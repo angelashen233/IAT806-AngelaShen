@@ -9,7 +9,7 @@
 const RESEARCH = [
   {
     // people
-    them: "When someone wrote about the people they love, the person on the bench thought of their sister, and of being there for her.",
+    them: "When someone wrote about the people they love, the person in the grass thought of their sister, and of being there for her.",
     survivors: "In interviews with 27 people who had survived a suicide attempt, 8 said that thinking of their family, and what their death would do to them, especially to young nieces and nephews they wanted to see grow up, held them back.",
     title: "People are a reason to stay",
     text: "A review of 148 studies followed more than 300,000 people for 7.5 years on average. People with stronger relationships were about 50% more likely to still be alive at the end.",

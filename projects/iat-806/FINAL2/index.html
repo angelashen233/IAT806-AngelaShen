@@ -29,6 +29,7 @@
     <script src="Landscape.js" defer></script>
     <script src="Tree.js" defer></script>
     <script src="Plants.js" defer></script>
+    <script src="Insects.js" defer></script>
     <script src="Sitter.js" defer></script>
     <script src="Butterfly.js" defer></script>
     <script src="Replies.js" defer></script>
@@ -55,7 +56,7 @@
       </filter>
     </svg>
 
-    <!-- The beginning (Intro.js): a title, then the person on the bench and my poem -->
+    <!-- The beginning (Intro.js): a title, then the person in the grass and my poem -->
     <section id="intro-start" aria-labelledby="intro-title">
       <h1 id="intro-title">The Bench and the Butterflies</h1>
       <p>An interactive drawing about the small things that keep us here.</p>
@@ -98,14 +99,14 @@
       <h1 id="page-title" class="visually-hidden">The Bench and the Butterflies</h1>
 
       <div class="full-bleed picture">
-        <div id="sketch-holder" tabindex="0" aria-label="The view from the bench. Drag it, or use the arrow keys or W, A, S and D, to look left, right and up. Home looks back at the bench."></div>
+        <div id="sketch-holder" tabindex="0" aria-label="The view from the meadow. Drag it, or use the arrow keys or W, A, S and D, to look left, right and up. Home looks back at them."></div>
         <!-- looking around, from the edges of the view (sketch.js, look()) -->
         <button type="button" class="look" id="look-left" aria-label="Look left">◀</button>
         <button type="button" class="look" id="look-right" aria-label="Look right">▶</button>
         <button type="button" class="look" id="look-up" aria-label="Look up">▲</button>
-        <button type="button" class="look" id="look-back" hidden>Back to the bench</button>
+        <button type="button" class="look" id="look-back" hidden>Back to them</button>
 
-        <!-- where you write: in the meadow, under the bench -->
+        <!-- where you write: in the meadow, under them -->
         <form id="form">
           <div id="chips" class="chips" aria-label="Ideas to start from"></div>
           <label for="inspires" id="ask" class="visually-hidden">What inspires you?</label>
@@ -116,9 +117,9 @@
           </div>
         </form>
 
-        <!-- the conversation with the person on the bench, like a chat (sketch.js, chat()), over the view -->
+        <!-- the conversation with the person in the grass, like a chat (sketch.js, chat()), over the view -->
         <section id="chat" aria-label="The conversation">
-          <div id="chat-log" role="log" aria-live="polite" aria-label="Your conversation with the person on the bench">
+          <div id="chat-log" role="log" aria-live="polite" aria-label="Your conversation with the person in the grass">
             <div id="chat-typing" class="message them" hidden aria-hidden="true"><p><i></i><i></i><i></i></p></div>
           </div>
           <p id="speak-note" class="small" aria-live="polite" hidden>
@@ -132,7 +133,7 @@
         </section>
         <!-- the lines of the beginning (Intro.js) -->
         <p id="intro-words" aria-live="polite"></p>
-        <!-- what the person on the bench says -->
+        <!-- what the person in the grass says -->
         <p id="says" aria-live="polite"></p>
 
         <!-- opens when a butterfly is clicked -->
@@ -160,7 +161,7 @@
         <section id="leaf" role="status" hidden>
           <p class="small">In the cloud</p>
           <p id="leaf-said" class="small"></p>
-          <h4>How it helped the person on the bench</h4>
+          <h4>How it helped the person in the grass</h4>
           <p id="leaf-them"></p>
           <p id="leaf-survivors"></p>
           <p id="leaf-heard" class="small"></p>
@@ -180,7 +181,7 @@
           <button type="button" id="cone-use">Start from this</button>
           <button type="button" id="cone-close">Close</button>
         </section>
-        <!-- their diary, opened from the little book on the bench (Diary.js) -->
+        <!-- their diary, opened from the little book in the grass (Diary.js) -->
         <article id="diary" aria-label="Their diary" hidden>
           <button type="button" id="diary-close" aria-label="Close the diary">×</button>
           <div id="diary-pages">
@@ -264,11 +265,11 @@
         </div>
       </details>
 
-      <!-- who the person on the bench is (Diary.js): they share a little more with each layer of sand -->
+      <!-- who the person in the grass is (Diary.js): they share a little more with each layer of sand -->
       <details id="know-box">
         <summary>Get to know them</summary>
         <p class="small">
-          The person on the bench isn't a real person. They're a composite: a character written for this project,
+          The person in the grass isn't a real person. They're a composite: a character written for this project,
           put together from what research describes, not from any one person's life. They share a little more each
           time someone's words reach them.
         </p>
@@ -277,17 +278,17 @@
           messages can show when suicide risk is close. Those messages aren't public, and nothing here is copied from
           them. Like that study, the story is about change over time: someone who says "fine" and "tired", and then,
           once they're listened to, the true thing. The WHO suicide statistics (1979–2016, by country, year, age and
-          sex) are a reminder that this reaches every age and every country, which is why the person on the bench has
+          sex) are a reminder that this reaches every age and every country, which is why the person in the grass has
           no fixed name or place. The sources are in *References and Citations, at the bottom of the page.
         </p>
         <ul id="know"></ul>
       </details>
 
-      <!-- the diary of the person on the bench (Diary.js): written for this project, not a real person's -->
+      <!-- the diary of the person in the grass (Diary.js): written for this project, not a real person's -->
       <details>
         <summary>Their diary <span id="diary-count" class="small"></span></summary>
         <p class="small">
-          The person on the bench keeps a diary. It's the little book on the bench beside them: click it to open it.
+          The person in the grass keeps a diary. It's the little book in the grass beside them: click it to open it.
           They aren't a real person, and these aren't pages from a real diary: they were written for this project. A
           new page opens with each layer of sand.
         </p>
@@ -446,7 +447,7 @@
             Conference on Human Factors in Computing Systems</cite>. ACM.
             <a href="https://doi.org/10.1145/3173574.3173987">doi.org/10.1145/3173574.3173987</a>. Code:
             <a href="https://github.com/BarnesLab/Identification-of-Imminent-Suicide-Risk-Among-Young-Adults-using-Text-Messages">BarnesLab on GitHub</a>
-            (GPL). The person on the bench is a young adult because of this study. Its messages aren't public, and none
+            (GPL). The person in the grass is a young adult because of this study. Its messages aren't public, and none
             are used here.
           </li>
           <li>
