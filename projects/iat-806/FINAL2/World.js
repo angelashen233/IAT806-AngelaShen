@@ -91,17 +91,51 @@ function heightAt(points, x) {
   return y1 + ((y2 - y1) * (x - x1)) / (x2 - x1 || 1);
 }
 
-// A cloud: a few round lobes on a flat base, in the cloud's own little picture (200 by 90).
+// A cloud's outline, in the cloud's own little picture (200 by 90). The method is Eric Arnebäck's
+// cloud_gen (github.com/Erkaman/cloud_gen, MIT), in vectors: points round an ellipse, and between each
+// two a curve (a cubic Bézier) whose handles are pushed outward along the edge's normal and jittered, so
+// each edge swells into a hump. Here the edges along the bottom hardly swell, for a cumulus's flat base.
 function makeCloud(rnd, x, y) {
-  let many = 3 + Math.floor(rnd() * 4);
-  let lobes = [];
+  let cx = 100;
+  let cy = 50;
+  let rx = 52 + rnd() * 22;
+  let ry = 14 + rnd() * 10;
+  let many = 7 + Math.floor(rnd() * 6);
+  let start = rnd() * Math.PI * 2;
+  let ring = Array.from({ length: many }, (_, k) => {
+    let a = start + (k / many) * Math.PI * 2 + (rnd() - 0.5) * 0.25;
+    return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry];
+  });
+  let outline = [];
   for (let k = 0; k < many; k++) {
-    let cx = 34 + (k / Math.max(1, many - 1)) * 132 + (rnd() - 0.5) * 16;
-    let middle = 1 - Math.abs(k / Math.max(1, many - 1) - 0.5) * 1.2; // bigger in the middle
-    let r = 14 + rnd() * 10 + middle * 14;
-    lobes.push([cx, 64 - r * (0.55 + rnd() * 0.3), r]);
+    let p0 = ring[k];
+    let p1 = ring[(k + 1) % many];
+    let dx = p1[0] - p0[0];
+    let dy = p1[1] - p0[1];
+    let long = Math.hypot(dx, dy) || 1;
+    let n = [dy / long, -dx / long];
+    let mid = [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2];
+    if ((mid[0] - cx) * n[0] + (mid[1] - cy) * n[1] < 0) n = [-n[0], -n[1]]; // outward
+    let low = p0[1] > cy + ry * 0.25 && p1[1] > cy + ry * 0.25; // along the bottom
+    let hump = long * (low ? 0.08 : 0.45 + rnd() * 0.45);
+    let jig = () => (rnd() - 0.5) * long * 0.25;
+    let c0 = [p0[0] + n[0] * hump + jig(), p0[1] + n[1] * hump + jig()];
+    let c1 = [p1[0] + n[0] * hump + jig(), p1[1] + n[1] * hump + jig()];
+    for (let i = 0; i < 10; i++) {
+      let t = i / 10;
+      let u = 1 - t;
+      let b = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
+      outline.push([0, 1].map((j) => b[0] * p0[j] + b[1] * c0[j] + b[2] * c1[j] + b[3] * p1[j]));
+    }
   }
-  return { x, y, size: 0.65 + rnd() * 0.6, pace: 0.0012 + rnd() * 0.0016, lobes, flat: 62 + rnd() * 4 };
+  // fit it in its picture, with room for the pen
+  let xs = outline.map((p) => p[0]);
+  let ys = outline.map((p) => p[1]);
+  let [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  let k = Math.min(184 / (x1 - x0), 76 / (y1 - y0), 1);
+  outline = outline.map(([px, py]) => [100 + (px - (x0 + x1) / 2) * k, 84 - (y1 - py) * k]);
+  let flat = Math.max(...outline.map((p) => p[1]));
+  return { x, y, size: 0.65 + rnd() * 0.6, pace: 0.0012 + rnd() * 0.0016, outline, flat };
 }
 
 // The whole world for one person on the bench.

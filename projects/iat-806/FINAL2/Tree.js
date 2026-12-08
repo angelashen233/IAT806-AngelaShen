@@ -112,6 +112,69 @@ const SPECIES = {
   },
 };
 
+// The understory: small trees and bushes, grown the same way, from several stems at the ground.
+// stems: how many. fruit: berries or flowers dotted on the leaves [colour, how many a clump, how big].
+Object.assign(SPECIES, {
+  "vine maple": {
+    form: "broad", small: true, latin: "Acer circinatum", wet: 0.75, size: [0.4, 0.55], stems: 3,
+    trunk: 0.32, width: 0.025, splits: 2, spread: 0.9, ratio: 0.75, depth: 3, up: 0.1, gnarl: 0.04, clump: [0.09, 0.13], clumps: "round",
+    leaves: [[120, 160, 74], [206, 120, 60], [222, 150, 64]], bark: [120, 128, 96], barkLines: "none",
+  },
+  "Pacific dogwood": {
+    form: "broad", small: true, latin: "Cornus nuttallii", wet: 0.6, size: [0.5, 0.65],
+    trunk: 0.35, width: 0.035, splits: 3, spread: 1, ratio: 0.72, depth: 3, up: 0.1, gnarl: 0.04, clump: [0.08, 0.12], clumps: "round",
+    leaves: [[88, 130, 72], [110, 146, 80]], fruit: [[250, 248, 236], 3, 0.03], bark: [110, 100, 92], barkLines: "furrowed",
+  },
+  "young paper birch": {
+    form: "broad", small: true, latin: "Betula papyrifera", wet: 0.6, size: [0.42, 0.58], stems: 3,
+    trunk: 0.45, width: 0.028, splits: 2, spread: 0.5, ratio: 0.72, depth: 3, up: 0.35, gnarl: 0.02, clump: [0.07, 0.1], clumps: "dots",
+    leaves: [[132, 170, 80], [196, 186, 80]], bark: [242, 240, 232], barkLines: "birch",
+  },
+  salal: {
+    form: "broad", small: true, bush: true, latin: "Gaultheria shallon", wet: 0.7, size: [0.13, 0.2], stems: 5,
+    trunk: 0.35, width: 0.02, splits: 2, spread: 0.8, ratio: 0.7, depth: 2, up: 0.1, gnarl: 0.03, clump: [0.16, 0.22], clumps: "round",
+    leaves: [[52, 96, 60], [70, 112, 66]], fruit: [[238, 214, 216], 4, 0.012], bark: [110, 90, 70], barkLines: "none",
+  },
+  "Oregon grape": {
+    form: "broad", small: true, bush: true, latin: "Berberis aquifolium", wet: 0.3, size: [0.13, 0.2], stems: 4,
+    trunk: 0.4, width: 0.018, splits: 2, spread: 0.6, ratio: 0.7, depth: 2, up: 0.3, gnarl: 0.02, clump: [0.14, 0.2], clumps: "spiky",
+    leaves: [[60, 104, 70], [150, 92, 72]], fruit: [[246, 206, 60], 4, 0.012], bark: [120, 100, 80], barkLines: "none",
+  },
+  salmonberry: {
+    form: "broad", small: true, bush: true, latin: "Rubus spectabilis", wet: 0.9, size: [0.18, 0.26], stems: 5,
+    trunk: 0.45, width: 0.016, splits: 2, spread: 0.7, ratio: 0.7, depth: 2, up: 0.25, gnarl: 0.03, clump: [0.12, 0.17], clumps: "dots",
+    leaves: [[96, 140, 72], [120, 156, 80]], fruit: [[240, 140, 50], 4, 0.012], bark: [150, 110, 80], barkLines: "none",
+  },
+  "Nootka rose": {
+    form: "broad", small: true, bush: true, latin: "Rosa nutkana", wet: 0.5, size: [0.15, 0.22], stems: 5,
+    trunk: 0.4, width: 0.015, splits: 2, spread: 0.7, ratio: 0.7, depth: 2, up: 0.2, gnarl: 0.03, clump: [0.11, 0.15], clumps: "dots",
+    leaves: [[86, 128, 72], [104, 140, 76]], fruit: [[236, 120, 170], 4, 0.016], bark: [140, 70, 60], barkLines: "none",
+  },
+  "red huckleberry": {
+    form: "broad", small: true, bush: true, latin: "Vaccinium parvifolium", wet: 0.8, size: [0.16, 0.24], stems: 4,
+    trunk: 0.4, width: 0.014, splits: 2, spread: 1, ratio: 0.72, depth: 3, up: 0.15, gnarl: 0.03, clump: [0.08, 0.11], clumps: "dots",
+    leaves: [[120, 166, 90], [140, 176, 96]], fruit: [[220, 50, 50], 5, 0.01], bark: [96, 140, 80], barkLines: "none",
+  },
+  saskatoon: {
+    form: "broad", small: true, bush: true, latin: "Amelanchier alnifolia", wet: 0.3, size: [0.25, 0.35], stems: 4,
+    trunk: 0.45, width: 0.016, splits: 2, spread: 0.7, ratio: 0.72, depth: 3, up: 0.3, gnarl: 0.03, clump: [0.1, 0.14], clumps: "dots",
+    leaves: [[100, 140, 80], [120, 150, 86]], fruit: [[252, 250, 244], 5, 0.014], bark: [120, 110, 104], barkLines: "none",
+  },
+  "red-osier dogwood": {
+    form: "broad", small: true, bush: true, latin: "Cornus sericea", wet: 0.9, size: [0.2, 0.3], stems: 6,
+    trunk: 0.45, width: 0.02, splits: 2, spread: 0.6, ratio: 0.72, depth: 2, up: 0.3, gnarl: 0.02, clump: [0.12, 0.16], clumps: "round",
+    leaves: [[90, 130, 70], [180, 82, 70]], fruit: [[240, 240, 232], 3, 0.012], bark: [176, 60, 50], barkLines: "none",
+  },
+});
+
+// the small trees and bushes of each kind of place
+const UNDERSTORY = {
+  coast: { salal: 3, salmonberry: 2.5, "red huckleberry": 2, "Oregon grape": 1, "vine maple": 1.5, "Pacific dogwood": 1, "young paper birch": 0.6, "red-osier dogwood": 1 },
+  "dry coast": { "Oregon grape": 2.5, salal: 2, "Nootka rose": 2, saskatoon: 1.5, "Pacific dogwood": 1.2, "young paper birch": 0.6 },
+  rockies: { "young paper birch": 2, saskatoon: 1.5, "Nootka rose": 1.5, "red-osier dogwood": 2, "red huckleberry": 1 },
+  interior: { saskatoon: 2.5, "Nootka rose": 2, "young paper birch": 2.5, "red-osier dogwood": 1.5, "Oregon grape": 1.5 },
+};
+
 // which trees grow where, and how often (Scenes.js names the forest)
 const FORESTS = {
   coast: { "western red cedar": 4, "western hemlock": 3, "Douglas fir": 3, "Sitka spruce": 1.5, "yellow cedar": 1, "bigleaf maple": 2.5, "red alder": 2, arbutus: 0.8, "black cottonwood": 1 },
@@ -120,9 +183,11 @@ const FORESTS = {
   interior: { "ponderosa pine": 3, "Douglas fir": 3, "western larch": 2, "lodgepole pine": 2, "trembling aspen": 2, "paper birch": 2, "black cottonwood": 1.5, "western red cedar": 1, "western hemlock": 1 },
 };
 
-// One tree for this spot: a kind from the forest, more likely the wetter or drier it is here (wet: 0 to 1)
-function makeTree(x, y, tall, turn, forest, wet) {
-  let mix = Object.entries(FORESTS[forest] || FORESTS.coast).map(([name, often]) => [name, often * max(0.05, 1.1 - abs(wet - SPECIES[name].wet) * 1.4)]);
+// One tree for this spot: a kind from the forest, more likely the wetter or drier it is here (wet: 0 to 1).
+// under: a small tree or a bush from the understory instead.
+function makeTree(x, y, tall, turn, forest, wet, under = false) {
+  let table = under ? UNDERSTORY : FORESTS;
+  let mix = Object.entries(table[forest] || table.coast).map(([name, often]) => [name, often * max(0.05, 1.1 - abs(wet - SPECIES[name].wet) * 1.4)]);
   let pick = random(mix.reduce((sum, [, w]) => sum + w, 0));
   let name = mix[mix.length - 1][0];
   for (let [n, w] of mix) {
@@ -459,12 +524,17 @@ class Broadleaf extends Woody {
   constructor(x, y, tall, turn, name) {
     super(x, y, tall, turn, name);
     let sp = this.sp;
+    this.small = !!sp.small; // small trees and bushes: no squirrels in these (Woods.js)
     this.limbs = [];
     this.clumps = [];
     let clump = (out, up, r) => ({
       out, up, r,
-      bumps: Array.from({ length: 12 }, (_, i) => (sp.clumps === "lobed" && i % 3 === 0 ? random(0.7, 0.82) : random(0.82, 1.12))),
+      bumps: Array.from({ length: 12 }, (_, i) =>
+        sp.clumps === "lobed" && i % 3 === 0 ? random(0.7, 0.82) : sp.clumps === "spiky" ? (i % 2 ? random(1.02, 1.16) : random(0.74, 0.86)) : random(0.82, 1.12),
+      ),
       tint: floor(random(sp.leaves.length - (sp.leaves.length > 2 && random() < 0.7 ? 1 : 0))),
+      // berries or flowers, where they sit on the clump (in its own size)
+      fruit: sp.fruit ? Array.from({ length: floor(random(1, sp.fruit[1] + 1)) }, () => [random(-0.6, 0.6), random(-0.55, 0.45)]) : [],
     });
     // a branch, then the branches that split from its end, and theirs, until it's twigs and leaves
     let grow = (o, u, angle, long, width, depth) => {
@@ -485,7 +555,12 @@ class Broadleaf extends Woody {
         grow(end[0], end[1], a, long * sp.ratio * random(0.82, 1.1), width * 0.64, depth + 1);
       }
     };
-    grow(0, 0, HALF_PI + random(-0.07, 0.07), sp.trunk * random(0.9, 1.1), sp.width, 0);
+    // one trunk, or several stems fanning out from the ground (a clump of birches, a bush)
+    let stems = sp.stems || 1;
+    for (let s = 0; s < stems; s++) {
+      let across = stems === 1 ? 0 : s / (stems - 1) - 0.5;
+      grow(across * sp.width * 2, 0, HALF_PI + across * (sp.bush ? 1.4 : 0.6) + random(-0.07, 0.07), sp.trunk * random(stems === 1 ? 0.9 : 0.7, 1.1), sp.width, 0);
+    }
     // fit it to its height
     let top = max(...this.clumps.map((c) => c.up + c.r * 0.8));
     let k = 0.98 / top;
@@ -528,6 +603,7 @@ class Broadleaf extends Woody {
   // the bark, the way each one looks: a birch's dark marks, an aspen's "eyes", an arbutus peeling red
   barkMarks(trunk, thick) {
     let style = this.sp.barkLines;
+    if (style === "none") return;
     let w = this.trunkW;
     let [[o0, u0], , [o1, u1]] = trunk.points;
     let on = (f, across) => this.at(lerp(o0, o1, f) + across * w, lerp(u0, u1, f));
@@ -584,13 +660,15 @@ class Broadleaf extends Woody {
         endShape();
       }
     }
-    // the roots spreading at the foot
-    stroke(...INK);
-    strokeWeight(thick * 0.8);
-    let w = this.trunkW;
-    line(...this.at(-w * 0.5, 0.05), ...this.at(-w * 1.3, 0));
-    line(...this.at(w * 0.5, 0.05), ...this.at(w * 1.3, 0));
-    this.barkMarks(this.limbs[0], thick);
+    // the roots spreading at the foot of a tree, and the bark on each trunk
+    if (!this.sp.bush) {
+      stroke(...INK);
+      strokeWeight(thick * 0.8);
+      let w = this.trunkW * (this.sp.stems || 1);
+      line(...this.at(-w * 0.5, 0.05), ...this.at(-w * 1.3, 0));
+      line(...this.at(w * 0.5, 0.05), ...this.at(w * 1.3, 0));
+    }
+    for (let limb of this.limbs) if (limb.depth === 0) this.barkMarks(limb, thick);
 
     // the clumps of leaves, each moving a little on its own
     for (let [k, c] of this.clumps.entries()) {
@@ -616,12 +694,27 @@ class Broadleaf extends Woody {
         let ly = cy + ((n % 2) - 0.3) * r * 0.35;
         if (this.sp.clumps === "dots") {
           line(lx - 2, ly, lx + 2, ly + 2);
+        } else if (this.sp.clumps === "spiky") {
+          // a holly-like leaf: a little zigzag
+          beginShape();
+          for (let z = 0; z < 4; z++) vertex(lx - 4 + z * 2.7, ly + (z % 2 ? -2 : 1));
+          endShape();
         } else if (this.sp.clumps === "lobed") {
           arc(lx, ly, 7, 6, 0, PI);
         } else {
           line(lx - 4, ly - 3, lx, ly + 1);
           line(lx, ly + 1, lx + 4, ly - 3);
         }
+      }
+      // its berries or flowers
+      if (c.fruit.length) {
+        let [colour, , big] = this.sp.fruit;
+        fill(...colour);
+        stroke(...INK);
+        strokeWeight(1.2);
+        let d = max(4, big * t * 2);
+        for (let [fx, fy] of c.fruit) circle(cx + flutter + fx * r, cy + fy * r, d);
+        noFill();
       }
     }
   }

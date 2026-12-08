@@ -349,38 +349,45 @@ class Landscape {
       out = (k + random(0.3, 0.9)) / around * YAW_MAX * panX();
       spots.push({ x: width + out, y: height * random(0.8, 0.9), size: random(0.6, 1.05), turn: random() < 0.5 ? 1 : -1 });
     }
+    // and the understory: small trees and bushes, all along the meadow, but never in front of the bench
+    let reach = YAW_MAX * panX();
+    let clear = max(150, width * 0.2);
+    for (let k = 0; k < round(8 + YAW_MAX * 8); k++) {
+      let x = random(-reach, width + reach);
+      if (abs(x - width / 2) < clear) continue;
+      spots.push({ x, y: height * random(0.83, 0.94), size: random(0.85, 1.15), turn: random() < 0.5 ? 1 : -1, under: true });
+    }
     spots.sort((a, b) => a.y - b.y); // the ones further back first
     // how wet the ground is along the meadow: a layer of noise that picks which trees grow where
     let soak = random(1000);
-    this.trees = spots.map(({ x, y, size, turn }) => makeTree(x, y, tall * size, turn, w.forest, noise(soak + x * 0.0016)));
+    this.trees = spots.map(({ x, y, size, turn, under }) => makeTree(x, y, tall * size, turn, w.forest, noise(soak + x * 0.0016), under));
     for (let tree of this.trees) tree.paint(this.light);
   }
 
-  // A cloud: paper-white lobes on a flat base, a soft grey wash under it, warm where the sun catches it,
-  // and the pen only round its outside edge.
+  // A cloud (its outline from World.js, makeCloud): paper-white, a soft grey wash along its base, warm
+  // where the sun catches its top, and the pen round its edge, lighter along the bottom.
   drawCloud(cloud, k) {
     let c = createGraphics(200, 90);
     c.strokeCap(ROUND);
     c.noStroke();
     c.fill(...PAPER);
-    for (let [x, y, r] of cloud.lobes) c.circle(x, y, r * 2);
-    c.rect(cloud.lobes[0][0], cloud.flat - 14, cloud.lobes[cloud.lobes.length - 1][0] - cloud.lobes[0][0], 14);
-    let first = cloud.lobes[0][0];
-    let last = cloud.lobes[cloud.lobes.length - 1][0];
-    watercolour(c, [[first - 6, cloud.flat - 10], [last + 6, cloud.flat - 12], [last, cloud.flat + 1], [first, cloud.flat + 1]], [170, 180, 210], { strength: this.light * 0.4, spread: 4, layers: 12, seed: 300 + k });
-    watercolour(c, oval(100, 30, 60, 14), [253, 214, 170], { strength: this.light * 0.35, spread: 6, layers: 12, wet: 3, seed: 320 + k });
-    // the outline: the parts of each lobe that no other lobe covers
-    let outside = ([x, y]) => y < cloud.flat - 1 && cloud.lobes.every(([cx, cy, r]) => dist(x, y, cx, cy) > r - 1.5);
-    for (let [n, [x, y, r]] of cloud.lobes.entries()) {
-      let before = null;
-      for (let a = PI * 0.95; a <= TWO_PI * 1.03; a += 0.16) {
-        let point = [x + cos(a) * r, y + sin(a) * r];
-        let ok = cloud.lobes.every(([cx, cy, cr], m) => m === n || dist(...point, cx, cy) > cr - 1.5) && point[1] < cloud.flat;
-        if (ok && before) penLine(...before, ...point, 2.4, 2.5, n + k, c);
-        before = ok ? point : null;
-      }
+    c.beginShape();
+    for (let p of cloud.outline) c.vertex(...p);
+    c.endShape(CLOSE);
+    let xs = cloud.outline.map((p) => p[0]);
+    let ys = cloud.outline.map((p) => p[1]);
+    let [first, last, top] = [min(...xs), max(...xs), min(...ys)];
+    let base = cloud.flat;
+    watercolour(c, [[first + 6, base - 12], [last - 6, base - 14], [last - 12, base], [first + 12, base]], [170, 180, 210], { strength: this.light * 0.4, spread: 4, layers: 12, seed: 300 + k });
+    watercolour(c, oval((first + last) / 2, top + (base - top) * 0.3, (last - first) * 0.3, (base - top) * 0.18), [253, 214, 170], { strength: this.light * 0.35, spread: 6, layers: 12, wet: 3, seed: 320 + k });
+    let n = cloud.outline.length;
+    for (let i = 0; i < n; i++) {
+      let a = cloud.outline[i];
+      let b = cloud.outline[(i + 1) % n];
+      let low = a[1] > base - 5 && b[1] > base - 5;
+      if (low && i % 3 === 0) continue; // the base, drawn broken and lighter
+      penLine(...a, ...b, low ? 1.6 : 2.4, 2.5, i + k, c);
     }
-    penLine(first - 18, cloud.flat, last + 20, cloud.flat + 1, 2.4, 3, k, c);
     return c;
   }
 
@@ -574,7 +581,8 @@ class Landscape {
       for (let [out, tall] of blades) line(x + out * 0.4, y, x + out + lean * (tall / 12), y - tall);
     }
     for (let tree of this.trees) {
-      if (tree.x + fx + tree.tall * 0.5 < 0 || tree.x + fx - tree.tall * 0.5 > width) continue;
+      let half = tree.tall * (tree.sp.bush ? 1.2 : 0.6); // bushes are wider than they're tall
+      if (tree.x + fx + half < 0 || tree.x + fx - half > width) continue;
       tree.show(this.light);
     }
 
