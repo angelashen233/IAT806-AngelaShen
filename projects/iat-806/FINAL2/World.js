@@ -218,6 +218,6 @@ function makeWorld(style, who) {
     map,
     forest: (x) => forest(x) > 0.42,
     clouds,
-    forest: style.forest, // which trees grow here (Tree.js)
+    woods: style.forest, // which trees grow here (FORESTS in Tree.js)
   };
 }

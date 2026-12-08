@@ -1,7 +1,6 @@
 // One butterfly: what one person shared.
 // A new one flies in from the words, lands on the person's shoulder, rests there a while,
 // and then goes to live on a flower, where anyone can find it.
-const INK_HSB = [240, 20, 8]; // the same black as the other lines
 const WING_SIZE = 24; // the size the watercolour on the wings is painted at: as big as a butterfly gets
 
 // Wing shapes: the outline of one upper and one lower wing, with the body at (0, 0).

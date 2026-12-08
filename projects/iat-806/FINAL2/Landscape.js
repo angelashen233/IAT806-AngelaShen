@@ -23,6 +23,9 @@ const DEPTH = { back: 0.8, clouds: 0.68, fore: 1 };
 const FOG = 0.3;
 let inkFade = 1; // how strong the pen is right now: 1 close by, FOG far away
 
+// what's been worked out about each range of mountains (Landscape.remember): forgotten with its world
+const RANGE_MEMO = new WeakMap();
+
 // --- an unsteady hand ---------------------------------------------------
 let wobbleMuch = 0.07; // how much the lines move. 0 is completely still
 let wobbleEvery = 36; // how many frames until they move again. smaller is quicker
@@ -76,6 +79,7 @@ function layerSheet(x0, y0, w, h, density = 1) {
 }
 
 function showSheet(s, mix = "multiply", alpha = 1) {
+  if (!s) return; // no colour yet
   let pen = drawingContext;
   pen.save();
   pen.globalCompositeOperation = mix;
@@ -130,10 +134,15 @@ class Landscape {
     return [(-this.padX() - this.left()) / this.wide() - 0.05, (width + this.padX() - this.left()) / this.wide() + 0.05];
   }
 
-  // a range, cut to what can be seen, in the picture. up stretches it as it breathes.
+  // a range, cut to what can be seen, in the picture. up stretches it as it breathes. While a frame is
+  // drawn (showBack), only the part on the screen now; when the washes are painted, all of it.
   range(points, up = 1) {
-    let [from, to] = this.span();
-    return points.filter(([x]) => x >= from && x <= to).map(([x, y]) => this.at([x, y * up]));
+    let [from, to] = this.view || this.span();
+    let i0 = max(0, floor((from - X_FROM) / X_STEP));
+    let i1 = min(points.length - 1, ceil((to - X_FROM) / X_STEP));
+    let out = [];
+    for (let i = i0; i <= i1; i++) out.push(this.at([points[i][0], points[i][1] * up]));
+    return out;
   }
 
   ridge(up = 1) {
@@ -155,7 +164,12 @@ class Landscape {
   // the skyline: wherever any range is highest
   skyline(up = 1, ranges = ["near", "mid", "far"]) {
     let w = this.world;
-    let top = w.near.map(([x], i) => [x, max(...ranges.map((name) => w[name][i][1]))]);
+    let lines = ranges.map((name) => w[name]);
+    let top = w.near.map(([x], i) => {
+      let y = 0;
+      for (let line of lines) if (line[i][1] > y) y = line[i][1];
+      return [x, y];
+    });
     return this.range(top, up);
   }
 
@@ -180,55 +194,70 @@ class Landscape {
   // Sky and sun on one sheet, the mountains on another (they breathe and are stretched a little every
   // frame), the lake on a third, and the meadow on a fourth, which moves with the near things.
   // ---------------------------------------------------------------------------
-  paintWashes() {
+  // (A step at a time: see work(). Before anyone has answered there's no colour, and no sheets at all.)
+  *washSteps() {
     let light = this.light;
     let w = this.world;
     let base = this.horizon();
     let at = (point) => this.at(point);
     let [X0, X1] = [-this.padX(), width + this.padX()];
     let Y0 = -this.padY();
+    this.skyWash = this.hillWash = this.waterWash = this.meadowWash = null;
+    if (light <= 0) return;
     this.skyWash = layerSheet(X0, Y0, X1 - X0, base - Y0 + 10);
     this.hillWash = layerSheet(X0, Y0, X1 - X0, base - Y0 + 10);
     this.waterWash = layerSheet(X0, base - 10, X1 - X0, height * 0.22);
     this.meadowWash = layerSheet(X0, base, X1 - X0, height - base);
-    if (light <= 0) return;
     let big = { density: 1, layers: 15 };
 
     // the sky, wet-in-wet: deep blue overhead, paler lower down, and a warm glow above the mountains
     let sky = this.skyWash.ctx;
     watercolour(sky, [[X0 + 10, Y0 + 10], [X1 - 10, Y0 + 10], [X1 - 10, base], [X0 + 10, base]], [176, 204, 236], { ...big, strength: light * 0.6, spread: 34, wet: 10, grain: 0.25, seed: 1 });
+    yield;
     watercolour(sky, [[X0 + 10, Y0 + 10], [X1 - 10, Y0 + 10], [X1 - 10, height * 0.02], [X0 + 10, height * 0.08]], [140, 180, 232], { ...big, strength: light * 0.55, spread: 40, wet: 16, grain: 0.2, seed: 6 });
+    yield;
     let [sx, sy] = this.sunAt();
     let glow = [[X0 + 10, base - height * 0.18], [sx - width * 0.3, base - height * 0.26], [sx, base - height * 0.34], [sx + width * 0.3, base - height * 0.26], [X1 - 10, base - height * 0.18], [X1 - 10, base], [X0 + 10, base]];
     watercolour(sky, glow, [253, 218, 178], { ...big, strength: light * 0.6, spread: 30, wet: 14, grain: 0.2, seed: 2 });
+    yield;
 
     // the sun and the light round it, behind every range
     let size = height * 0.05;
     let clip = this.above(this.skyline());
     watercolour(sky, oval(sx, sy, size * 2.4), [255, 226, 160], { strength: light * 0.7, spread: size * 0.5, layers: 20, wet: 14, grain: 0.15, clip, seed: 3 });
     watercolour(sky, oval(sx, sy, size), [250, 190, 60], { strength: light, spread: 4, layers: 30, blooms: 1, clip, seed: 4 });
+    yield;
 
     // the mountains: the far range pale and blue in the haze, the middle one deeper, the near one strongest,
     // each only where it shows above the ones in front. Then a darker glaze on the sides facing away from
     // the sun, and dark bare rock.
     let hills = this.hillWash.ctx;
     watercolour(hills, this.body(w.far), [184, 196, 230], { ...big, strength: light * 0.7, spread: 14, wet: 3, clip: this.above(this.skyline(1, ["near", "mid"])), seed: 15 });
+    yield;
     watercolour(hills, this.body(w.mid), [158, 172, 220], { ...big, strength: light * 0.75, spread: 12, wet: 2, clip: this.above(this.ridge()), seed: 16 });
+    yield;
     watercolour(hills, this.body(w.near), [134, 152, 208], { ...big, layers: 26, strength: light * 0.85, spread: 10, blooms: 3, seed: 5 });
+    yield;
     let [from, to] = this.span();
-    majorPeaks(w.near)
-      .filter((i) => w.near[i][0] > from && w.near[i][0] < to)
-      .forEach((i, n) => watercolour(hills, shadowSide(w.near, i, w.sun).map(at), [100, 110, 180], { strength: light * 0.45, spread: 7, layers: 18, seed: 20 + n }));
+    let shaded = this.peaks(w.near).filter((i) => w.near[i][0] > from && w.near[i][0] < to);
+    for (let [n, i] of shaded.entries()) {
+      watercolour(hills, shadowSide(w.near, i, w.sun).map(at), [100, 110, 180], { strength: light * 0.45, spread: 7, layers: 18, seed: 20 + n });
+      if (n % 4 === 3) yield;
+    }
     if (w.rock) watercolour(hills, [...w.rock, [w.rock[w.rock.length - 1][0], 0], [w.rock[0][0], 0]].map(at), [70, 70, 86], { strength: light * 0.7, spread: 4, layers: 24, seed: 30 });
+    yield;
 
     // the lake, deeper further out, with the mountains upside down in it and the sun's path across it
     let water = this.waterWash.ctx;
     let lake = this.lake();
     watercolour(water, lake, w.lake, { ...big, layers: 26, strength: light, spread: 10, blooms: 3, seed: 9 });
+    yield;
     watercolour(water, [[from, 0], [to, 0], [to, -0.04], [from, -0.035]].map(at), w.lake.map((part) => part * 0.8), { ...big, strength: light * 0.5, spread: 8, wet: 4, seed: 14 });
+    yield;
     let mirrored = this.range(w.near).map(([x, y]) => [x, base + (base - y) * 0.32]);
     watercolour(water, [[mirrored[0][0], base], ...mirrored, [mirrored[mirrored.length - 1][0], base]], [118, 130, 190], { ...big, strength: light * 0.35, spread: 8, wet: 5, clip: lake, seed: 10 });
     watercolour(water, [[sx - size * 0.9, base + 4], [sx + size * 0.9, base + 4], [sx + size * 0.5, base + height * 0.12], [sx - size * 0.5, base + height * 0.12]], [250, 200, 90], { strength: light * 0.5, spread: 6, layers: 18, wet: 5, clip: lake, seed: 11 });
+    yield;
 
     // the meadow, all the way round, with a cool shadow under the bench
     let meadow = this.meadowWash.ctx;
@@ -238,8 +267,9 @@ class Landscape {
     watercolour(meadow, oval(sitter.x() - 8 * s, sitter.y() + 64 * s, 150 * s, 12 * s), [130, 140, 180], { strength: light * 0.45, spread: 6, layers: 18, seed: 13 });
   }
 
-  // paints the view for how much colour there is, and whose view it is
-  paint(brightness, who) {
+  // Paints the view for how much colour there is, and whose view it is. Slowly, it is painted a little
+  // each frame by work(), and draw() waits for it.
+  paint(brightness, who, slowly = false) {
     this.light = brightness;
     if (this.who !== who) this.born = this.who === null || calm ? 0 : millis(); // a new view is sketched in
     this.who = who;
@@ -254,8 +284,25 @@ class Landscape {
       this.flowers.push(spot);
     }
     randomSeed((WORLD_SEED % 100000) + who * 17); // but the trees are new
-    this.drawStill();
     el("scene-name").textContent = this.world.name + ", British Columbia. Grown new for this visit from a map of the kind of place, not a real one.";
+    this.job = this.stillSteps();
+    this.jobBorn = slowly ? !calm : this.born; // painted slowly, it is sketched in once it's ready
+    if (!slowly) this.work(Infinity);
+  }
+
+  // Paints the still view a few milliseconds at a time, so the page can keep answering while it works.
+  // Returns true once the view is finished.
+  work(budget) {
+    if (!this.job) return true;
+    let stop = performance.now() + budget;
+    while (performance.now() < stop) {
+      if (this.job.next().done) {
+        this.job = null;
+        if (this.jobBorn) this.born = millis(); // the sketching-in starts when the paint is ready
+        return true;
+      }
+    }
+    return false;
   }
 
   // How far the new view has been sketched in: the lines sweep across first, then the paint comes in.
@@ -282,12 +329,12 @@ class Landscape {
   // far shore, the clouds, the grass and the trees close by. (Under the bench is left clear: that's where
   // you write, index.html.)
   // ---------------------------------------------------------------------------
-  drawStill() {
+  *stillSteps() {
     for (let picture of [this.still, this.shore, ...(this.cloudPictures || [])]) picture?.remove();
     let w = this.world;
     let base = this.horizon();
     let [X0, X1] = [-this.padX(), width + this.padX()];
-    this.paintWashes();
+    yield* this.washSteps();
 
     // firs and cedars along the far shore, where the map says there's forest. They and the clouds are far
     // away, so they're drawn in the fog.
@@ -305,7 +352,7 @@ class Landscape {
       let foot = base + 3;
       let half = tall * 0.24;
       let needles = [[px - half * 1.1, foot - tall * 0.12], [px + 1, foot - tall], [px + half * 1.15, foot - tall * 0.1]];
-      watercolour(g, needles, [56 + random(-10, 10), 112 + random(-14, 10), 92], { strength: this.light * 0.85, spread: 3, layers: 12, grain: 0.3, seed: 40 + i });
+      watercolour(g, needles, [56 + random(-10, 10), 112 + random(-14, 10), 92], { strength: this.light * 0.85, spread: 3, layers: 6, grain: 0.3, seed: 40 + i });
       penLine(px, foot, px, foot - tall, 2, 2, i, g);
       for (let n = 1; n <= 4; n++) {
         let y = foot - tall * (1 - n * 0.21);
@@ -314,10 +361,23 @@ class Landscape {
         penLine(px, y - wid * 0.2, px + wid, y + wid * 0.45, 1.8, 2, i + n + 5, g);
       }
       i++;
+      if (i % 40 === 0) {
+        inkFade = 1; // (other things may draw between the steps)
+        yield;
+        inkFade = FOG;
+      }
     }
 
     // the clouds, each its own shape
-    this.cloudPictures = w.clouds.map((cloud, k) => this.drawCloud(cloud, k));
+    this.cloudPictures = [];
+    for (let [k, cloud] of w.clouds.entries()) {
+      this.cloudPictures.push(this.drawCloud(cloud, k));
+      if (k % 4 === 3) {
+        inkFade = 1;
+        yield;
+        inkFade = FOG;
+      }
+    }
     inkFade = 1;
 
     // tufts of grass, all the way round: the colour is still, and the blades move in showFore()
@@ -331,8 +391,9 @@ class Landscape {
       let y = random(height * 0.79, height - 10);
       if (abs(x - sitter.x()) < 185 * sitter.size()) continue;
       let [tw, th] = [random(34, 70), random(6, 12)];
-      watercolour(g, oval(x, y, tw / 2, th / 2, 16), [126, 178, 96], { strength: this.light * 0.6, spread: 5, layers: 12, seed: 80 + k });
+      watercolour(g, oval(x, y, tw / 2, th / 2, 16), [126, 178, 96], { strength: this.light * 0.6, spread: 5, layers: 7, seed: 80 + k });
       this.tufts.push({ x, y, blades: [-5, -1, 3, 7].map((lean) => [lean, random(9, 17)]) });
+      if (k % 30 === 29 && this.light > 0) yield;
     }
 
     // the trees close by: the trees of this kind of place (Tree.js), different every time, and more of
@@ -360,8 +421,29 @@ class Landscape {
     spots.sort((a, b) => a.y - b.y); // the ones further back first
     // how wet the ground is along the meadow: a layer of noise that picks which trees grow where
     let soak = random(1000);
-    this.trees = spots.map(({ x, y, size, turn, under }) => makeTree(x, y, tall * size, turn, w.forest, noise(soak + x * 0.0016), under));
-    for (let tree of this.trees) tree.paint(this.light);
+    this.trees = spots.map(({ x, y, size, turn, under }) => makeTree(x, y, tall * size, turn, w.woods, noise(soak + x * 0.0016), under));
+    // Their watercolour isn't painted all at once (there are dozens, all the way round): each is painted
+    // when it first comes into sight, and the rest a few at a time while nothing else is happening.
+  }
+
+  // paints a tree's watercolour, if it hasn't been yet
+  ready(tree) {
+    if (tree.paintedFor === this.light) return;
+    tree.paint(this.light);
+    tree.paintedFor = this.light;
+  }
+
+  // a few more trees painted ahead of time, nearest to where you're looking first, for a few
+  // milliseconds a frame, so turning round never has to wait
+  paintAhead(budget = 6) {
+    let start = performance.now();
+    let [fx] = lookShift(DEPTH.fore);
+    let middle = width / 2 - fx;
+    let waiting = this.trees.filter((tree) => tree.paintedFor !== this.light).sort((a, b) => abs(a.x - middle) - abs(b.x - middle));
+    for (let tree of waiting) {
+      if (performance.now() - start > budget) break;
+      this.ready(tree);
+    }
   }
 
   // A cloud (its outline from World.js, makeCloud): paper-white, a soft grey wash along its base, warm
@@ -465,6 +547,7 @@ class Landscape {
     let at = ([x, y]) => this.at([x, y * up]);
     let [bx, by] = lookShift(DEPTH.back);
     let seen = [-bx - 30, width - bx + 30]; // what's on the screen, in this layer
+    this.view = seen.map((sx, i) => (sx - this.left()) / this.wide() + (i ? 0.1 : -0.1)); // the same, in the world
     let paint = this.sketched().paint;
     strokeJoin(ROUND);
     strokeCap(ROUND);
@@ -568,6 +651,7 @@ class Landscape {
     image(this.shore, -this.padX(), base - height * 0.14);
     pop();
     inkFade = 1;
+    this.view = null;
   }
 
   showFore() {
@@ -583,6 +667,7 @@ class Landscape {
     for (let tree of this.trees) {
       let half = tree.tall * (tree.sp.bush ? 1.2 : 0.6); // bushes are wider than they're tall
       if (tree.x + fx + half < 0 || tree.x + fx - half > width) continue;
+      this.ready(tree);
       tree.show(this.light);
     }
 
@@ -594,13 +679,26 @@ class Landscape {
     }
   }
 
+  // A range's peaks, snow caps and shaded sides never change while its world is shown, so they're
+  // worked out once (Scenes.js) and kept with the range, not looked for again every frame.
+  remember(points, key, make) {
+    let kept = RANGE_MEMO.get(points);
+    if (!kept) RANGE_MEMO.set(points, (kept = new Map()));
+    if (!kept.has(key)) kept.set(key, make());
+    return kept.get(key);
+  }
+
+  peaks(points) {
+    return this.remember(points, "peaks", () => majorPeaks(points));
+  }
+
   // snow and ice on the high peaks of a range. fade: how white. edged: whether the pen goes round it.
   showSnow(points, snowLine, at, seen, fade = 235, edged = true) {
     let rock = this.world.rock;
-    for (let i of majorPeaks(points)) {
+    for (let i of this.peaks(points)) {
       if (points[i][1] < snowLine) continue;
       if (rock && points === this.world.near && points[i][0] >= rock[0][0] && points[i][0] <= rock[rock.length - 1][0]) continue;
-      let cap = snowCap(points, i, snowLine);
+      let cap = this.remember(points, "snow " + i + " " + snowLine, () => snowCap(points, i, snowLine));
       if (!cap) continue;
       cap = cap.map(at);
       if (cap[cap.length - 1][0] < seen[0] || cap[0][0] > seen[1]) continue;
@@ -641,11 +739,11 @@ class Landscape {
 
     // shading: short strokes down the sides that face away from the sun
     this.ink(1.5);
-    for (let i of majorPeaks(w.near)) {
-      let side = shadowSide(w.near, i, w.sun);
-      let ridgePart = side.slice(0, -2);
+    for (let i of this.peaks(w.near)) {
       let [px] = at(w.near[i]);
       if (px < seen[0] - 100 || px > seen[1] + 100) continue;
+      let side = this.remember(w.near, "shade " + i, () => shadowSide(w.near, i, w.sun));
+      let ridgePart = side.slice(0, -2);
       for (let k = 1; k <= 4; k++) {
         let [x, y] = ridgePart[min(ridgePart.length - 1, round((k / 5) * (ridgePart.length - 1)))];
         let [fx, fy] = between([x, y], side[side.length - 2], 0.3);

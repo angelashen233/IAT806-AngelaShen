@@ -69,13 +69,24 @@ function moveCamera() {
   if (abs(cam.toPitch - cam.pitch) < 0.0005) cam.pitch = cam.toPitch;
   // the way back only shows once the bench is out of sight (behind the chat panel counts as out of sight)
   let [bx, by] = toScreen(sitter.x(), sitter.y());
-  let panel = el("chat").getBoundingClientRect();
-  let view = el("sketch-holder").getBoundingClientRect();
-  let right = panel.left > view.left && panel.top < view.bottom ? panel.left - view.left : width;
-  let away = bx < 30 || bx > right - 30 || by < 0 || by > height - 10;
+  let away = bx < 30 || bx > chatPanelEdge() - 30 || by < 0 || by > height - 10;
   if (el("look-back").hidden === away) el("look-back").hidden = !away;
-  el("look-left").disabled = cam.toYaw <= -YAW_MAX;
-  el("look-right").disabled = cam.toYaw >= YAW_MAX;
+  let [atLeft, atRight] = [cam.toYaw <= -YAW_MAX, cam.toYaw >= YAW_MAX];
+  if (el("look-left").disabled !== atLeft) el("look-left").disabled = atLeft;
+  if (el("look-right").disabled !== atRight) el("look-right").disabled = atRight;
+}
+
+// where the chat panel's left edge is on the view (or the view's right edge, when the chat is under it).
+// Measured once, and again after a resize, not every frame: measuring makes the browser lay the page out.
+let panelEdge = null;
+function chatPanelEdge() {
+  if (panelEdge === null) {
+    if (document.body.classList.contains("intro")) return width; // the chat isn't shown yet
+    let panel = el("chat").getBoundingClientRect();
+    let view = el("sketch-holder").getBoundingClientRect();
+    panelEdge = panel.width && panel.left > view.left && panel.top < view.bottom ? panel.left - view.left : width;
+  }
+  return panelEdge;
 }
 
 // --- breathing ---------------------------------------------------------
@@ -186,14 +197,15 @@ function setup() {
   canvas.parent("sketch-holder");
   // a press on the view: a click if it stays put, a look around if it's dragged
   canvas.mousePressed(() => {
-    press = { x: mouseX, y: mouseY, yaw: cam.toYaw, pitch: cam.toPitch, dragged: false };
+    if (landscape.job) return; // still being painted: nothing to touch yet
+    press ={ x: mouseX, y: mouseY, yaw: cam.toYaw, pitch: cam.toPitch, dragged: false };
   });
   frameRate(60);
 
   landscape = new Landscape();
   sitter = new Sitter();
   garden = new Garden();
-  repaint();
+  repaint(true); // painted behind the landing card, a little each frame, so Begin answers straight away
   // what earlier visitors shared is already in the meadow
   for (let entry of garden.entries) butterflies.push(new Butterfly(entry, false));
 
@@ -207,8 +219,8 @@ function whoNow() {
 }
 
 // paints the view again: the colour, and whose view it is
-function repaint() {
-  landscape.paint(morning(), whoNow());
+function repaint(slowly = false) {
+  landscape.paint(morning(), whoNow(), slowly);
   el("ask").textContent = askNow();
 }
 
@@ -222,13 +234,22 @@ function canvasHeight() {
   return windowWidth >= 900 ? max(420, windowHeight) : constrain(windowHeight * 0.78, 380, 760);
 }
 
+// Repainting the view is the slow part, so it waits until the window has stopped changing size (dragging
+// a window's edge, or a phone's address bar sliding away, sends dozens of these).
+let resizing = null;
 function windowResized() {
+  let [w, h] = [el("sketch-holder").clientWidth, canvasHeight()];
+  if (w === width && h === height) return;
   if (!el("reading").classList.contains("in-list")) openButterfly(null);
   openResearch(null);
   el("cone").hidden = true;
-  resizeCanvas(el("sketch-holder").clientWidth, canvasHeight());
-  repaint();
-  placeWords();
+  resizeCanvas(w, h);
+  panelEdge = null;
+  clearTimeout(resizing);
+  resizing = setTimeout(() => {
+    repaint(true);
+    placeWords();
+  }, 250);
 }
 
 // How much colour the view has. Each person's view starts as a sketch, and every answer to them helps.
@@ -262,10 +283,14 @@ function mouseReleased() {
   clickWoods(found);
 }
 
+let lastPointer = null;
+
 function draw() {
+  // while the view is still being painted, keep painting it, and leave the last picture up meanwhile
+  if (!landscape.work(document.body.classList.contains("intro") ? 30 : 12)) return;
   for (let butterfly of butterflies) butterfly.move();
   say(sitter.update(butterflies)); // the ones that have landed have poured their sand in
-  if (sitter.who !== landscape.who) repaint(); // someone new on the bench: their view is sketched in
+  if (sitter.who !== landscape.who) return repaint(true); // someone new on the bench: their view is sketched in
   moveCamera();
 
   clear();
@@ -283,7 +308,8 @@ function draw() {
   let onView = mouseX >= 0 && mouseX <= width && mouseY >= 0 && mouseY <= height;
   hoverOn = onView ? butterflyAt(mx, my) : null;
   let near = hoverOn || !onView ? null : woodsAt(mx, my);
-  cursor(press?.dragged ? "grabbing" : hoverOn || near ? HAND : onView ? "grab" : ARROW);
+  let pointer = press?.dragged ? "grabbing" : hoverOn || near ? HAND : onView ? "grab" : ARROW;
+  if (pointer !== lastPointer) cursor((lastPointer = pointer));
   push();
   translate(...lookShift());
   // the maple leaves in the grass, one for each butterfly that has settled, each with its key word (Research.js)
@@ -293,6 +319,7 @@ function draw() {
   for (let butterfly of butterflies) butterfly.show(butterfly === chosen || butterfly === hoverOn);
   pop();
   landscape.showGrain();
+  landscape.paintAhead(); // the trees out of sight get their watercolour a few at a time (Landscape.js)
 
   // the music follows them, and where you're looking (Music.js)
   window.Music?.update({
@@ -388,17 +415,25 @@ function showChips() {
 }
 
 // the words stay just above the person, as they sit up and walk
+// (Every frame: all the sizes are read first and then all the places written, and only when they change,
+// so the browser lays the page out at most once a frame.)
 function placeWords() {
-  let half = el("says").offsetWidth / 2 + 10;
+  let says = el("says");
+  let form = el("form");
+  let [sw, sh, fh] = [says.offsetWidth, says.offsetHeight, form.offsetHeight];
+  let half = sw / 2 + 10;
   let { x, y } = sitter.wordsAt();
   [x, y] = toScreen(x, y);
-  el("says").style.left = constrain(x, half, max(half, width - half)) + "px";
-  el("says").style.top = constrain(y - el("says").offsetHeight, 12, max(12, height - el("says").offsetHeight - 12)) + "px";
-
-  // where you write: in the meadow just under the bench, and never off the bottom of the view
-  let form = el("form");
   let [, under] = toScreen(sitter.x(), sitter.y() + 58 * sitter.size());
-  form.style.top = constrain(under, 0, max(0, height - form.offsetHeight - 10)) + "px";
+  // where you write: in the meadow just under the bench, and never off the bottom of the view
+  setPlace(says, "left", constrain(x, half, max(half, width - half)));
+  setPlace(says, "top", constrain(y - sh, 12, max(12, height - sh - 12)));
+  setPlace(form, "top", constrain(under, 0, max(0, height - fh - 10)));
+}
+
+function setPlace(element, side, px) {
+  let value = round(px) + "px";
+  if (element.style[side] !== value) element.style[side] = value;
 }
 
 // the butterfly nearest to this point, if it's close enough to be clicked

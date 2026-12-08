@@ -38,7 +38,9 @@ const Intro = (() => {
   let running = false;
   let stopped = false;
   const $ = (id) => document.getElementById(id);
-  const wait = (ms) => new Promise((done) => setTimeout(done, calm ? Math.min(ms, 1800) : ms));
+  // (this file runs before sketch.js, so it asks about reduced motion itself)
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const wait = (ms) => new Promise((done) => setTimeout(done, still ? Math.min(ms, 1800) : ms));
 
   // one line in the middle of the view: it comes in, stays, and goes
   async function show(text, stay, last = false) {
@@ -79,20 +81,23 @@ const Intro = (() => {
     $("inspires").focus({ preventScroll: true });
   }
 
+  // The buttons work as soon as the page is read, before p5 has even arrived: the poem is only words, and
+  // the view is painted behind it meanwhile (the page starts as <body class="intro">, index.html).
+  $("intro-begin").addEventListener("click", () => {
+    $("intro-start").hidden = true;
+    $("skip-intro").hidden = false;
+    run();
+  });
+  $("intro-skip").addEventListener("click", finish);
+  $("skip-intro").addEventListener("click", finish);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && running) finish();
+  });
+  $("intro-begin").focus();
+
+  // once the sketch is set up: nothing left to do unless the card is still waiting
   function start() {
-    document.body.classList.add("intro");
-    window.dispatchEvent(new Event("resize")); // the view takes the whole width while the poem plays
-    $("intro-begin").addEventListener("click", () => {
-      $("intro-start").hidden = true;
-      $("skip-intro").hidden = false;
-      run();
-    });
-    $("intro-skip").addEventListener("click", finish);
-    $("skip-intro").addEventListener("click", finish);
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && running) finish();
-    });
-    $("intro-begin").focus();
+    if (document.body.classList.contains("intro") && !running) $("intro-begin").focus({ preventScroll: true });
   }
 
   return { start };

@@ -92,6 +92,7 @@ function watercolour(target, points, c, how = {}) {
 // A wash on a little picture of its own, to move about with what it belongs to.
 // under: a flat colour painted first, cut exactly to the shape (paper, so the lines behind don't show).
 function washSprite(points, c, how = {}, under = null) {
+  if (!under && (how.strength ?? WASH.strength) <= 0) return null; // nothing to paint: no picture at all
   let box = bounds(points, (how.spread ?? WASH.spread) * 3 + (how.wet || 0) * 2 + 4);
   let picture = sheet(box.w, box.h);
   picture.ctx.translate(-box.x, -box.y);
@@ -106,6 +107,7 @@ function washSprite(points, c, how = {}, under = null) {
 
 // draws a sprite on the canvas (with p5's translate, scale and rotate), moved by dx and dy
 function showSprite(sprite, dx = 0, dy = 0, mix = "source-over") {
+  if (!sprite) return;
   let pen = drawingContext;
   pen.save();
   pen.globalCompositeOperation = mix;
@@ -219,17 +221,6 @@ function paperGrain() {
 
 function rgb(c) {
   return `rgb(${c.map((part) => Math.round(part)).join(",")})`;
-}
-
-// hue 0-360, saturation and brightness 0-100, to [r, g, b]
-function hsbToRgb(h, s, b) {
-  s /= 100;
-  b /= 100;
-  let f = (n) => {
-    let k = (n + h / 60) % 6;
-    return 255 * (b - b * s * Math.max(0, Math.min(k, 4 - k, 1)));
-  };
-  return [f(5), f(3), f(1)];
 }
 
 // A random-number maker of its own, so painting doesn't change what p5's random() gives everything else.

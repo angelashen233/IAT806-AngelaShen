@@ -16,29 +16,33 @@
     <link rel="stylesheet" href="../../../style.css" />
     <link rel="stylesheet" href="final2.css" />
 
-    <script src="https://cdn.jsdelivr.net/npm/p5@2.3.3/lib/p5.min.js"></script>
-    <script src="Garden.js"></script>
-    <script src="Watercolor.js"></script>
-    <script src="Scenes.js"></script>
-    <script src="World.js"></script>
-    <script src="Landscape.js"></script>
-    <script src="Tree.js"></script>
-    <script src="Sitter.js"></script>
-    <script src="Butterfly.js"></script>
-    <script src="Replies.js"></script>
-    <script src="Research.js"></script>
-    <script src="Woods.js"></script>
-    <script src="Diary.js"></script>
-    <script src="Journal.js"></script>
-    <script src="diaries-data.js"></script>
-    <script src="Readings.js"></script>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+
+    <!-- deferred: they download together while the page is shown, then run in this order. Intro.js is
+         first, so Begin and Skip work before p5 (about 1 MB) has arrived. -->
+    <script src="Intro.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/p5@2.3.3/lib/p5.min.js" defer></script>
+    <script src="Garden.js" defer></script>
+    <script src="Watercolor.js" defer></script>
+    <script src="Scenes.js" defer></script>
+    <script src="World.js" defer></script>
+    <script src="Landscape.js" defer></script>
+    <script src="Tree.js" defer></script>
+    <script src="Sitter.js" defer></script>
+    <script src="Butterfly.js" defer></script>
+    <script src="Replies.js" defer></script>
+    <script src="Research.js" defer></script>
+    <script src="Woods.js" defer></script>
+    <script src="Diary.js" defer></script>
+    <script src="Journal.js" defer></script>
+    <script src="diaries-data.js" defer></script>
+    <script src="Readings.js" defer></script>
     <script src="Music.js" defer></script>
     <script src="Speak.js" defer></script>
-    <script src="Upload.js"></script>
-    <script src="Intro.js"></script>
-    <script src="sketch.js"></script>
+    <script src="Upload.js" defer></script>
+    <script src="sketch.js" defer></script>
   </head>
-  <body>
+  <body class="intro">
     <!-- makes the handwriting look like a pen on rough paper -->
     <svg width="0" height="0" style="position: absolute" aria-hidden="true">
       <filter id="pen" x="-2%" y="-10%" width="104%" height="120%">
@@ -192,11 +196,22 @@
           </div>
         </article>
 
-        <!-- the journal hidden under the purple rose, far to the left (Journal.js): a note first -->
-        <article id="journal" aria-label="A journal hidden under a purple rose" hidden>
+        <!-- the journal hidden under the rose bush, far to the left (Journal.js): it's locked with a
+             birthday, then there's a note first -->
+        <article id="journal" aria-label="A journal hidden under a rose bush" hidden>
           <button type="button" id="journal-close" aria-label="Close the journal">×</button>
-          <div id="journal-gate">
-            <p>Under the rose, someone hid a journal.</p>
+          <form id="journal-lock">
+            <p>Under the rose bush, someone hid a journal. It has a little lock.</p>
+            <label for="journal-birthday" class="small">The lock asks for a birthday:</label>
+            <input type="date" id="journal-birthday" required />
+            <p id="journal-wrong" class="small" aria-live="polite"></p>
+            <div class="row">
+              <button type="submit">Open it</button>
+              <button type="button" id="journal-leave">Leave it</button>
+            </div>
+          </form>
+          <div id="journal-gate" hidden>
+            <p>The lock clicks open.</p>
             <p class="small">
               It's heavy. The person who wrote it is in pain, and writes about not wanting to live. There's nothing
               about how. If you're not up for it right now, that's okay: it will still be here.

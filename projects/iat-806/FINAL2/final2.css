@@ -1,7 +1,6 @@
 /* Only for FINAL2. Everything else comes from the site's style.css. */
 
-[hidden],
-.no-research .research {
+[hidden] {
   display: none !important;
 }
 
@@ -12,8 +11,7 @@ body {
 
 h1,
 h2,
-summary,
-.site-name {
+summary {
   font-family: "Covered By Your Grace", "Segoe Print", cursive;
   font-weight: 400;
 }
@@ -1257,6 +1255,7 @@ main #passage-text button.line:focus-visible {
   box-shadow: 0 10px 0 -4px rgba(16, 16, 20, 0.18);
 }
 
+#journal-lock,
 #journal-gate,
 #journal-pages {
   min-height: 0;
@@ -1273,8 +1272,28 @@ main #passage-text button.line:focus-visible {
   overflow-y: auto;
 }
 
+#journal-lock p,
 #journal-gate p {
   margin: 0 0 10px;
+}
+
+#journal-lock label {
+  display: block;
+  margin-bottom: 6px;
+}
+
+#journal-birthday {
+  padding: 4px 8px;
+  border: 2px solid #101014;
+  border-radius: 6px;
+  font: inherit;
+  background: #fff;
+}
+
+#journal-wrong {
+  min-height: 1.3em;
+  margin: 8px 0 0 !important;
+  color: #6b3a8c;
 }
 
 #journal-day {
