@@ -197,7 +197,9 @@ function makeTree(x, y, tall, turn, forest, wet, under = false) {
     }
   }
   let sp = SPECIES[name];
-  return sp.form === "broad" ? new Broadleaf(x, y, tall, turn, name) : new Conifer(x, y, tall, turn, name);
+  let tree = sp.form === "broad" ? new Broadleaf(x, y, tall, turn, name) : new Conifer(x, y, tall, turn, name);
+  tree.growMoss(wet);
+  return tree;
 }
 
 const jitter = (c, much = 12) => c.map((part) => constrain(part + random(-much, much), 0, 255));
@@ -232,6 +234,75 @@ class Woody {
 
   bend(up) {
     return this.at(0, up)[0] - this.at(0, up, true)[0];
+  }
+
+  // Moss, the wetter the ground the more: cushions up the shady side of the trunk and round its foot,
+  // and on wet conifers, pale old man's beard lichen hanging from some of the boughs.
+  growMoss(wet) {
+    this.mossy = this.sp.bush ? 0 : constrain(wet * 1.5 - 0.25 + random(-0.2, 0.2), 0, 1);
+    this.moss = Array.from({ length: round(this.mossy * 7) }, () => ({
+      up: random(0.01, 0.32) * (this.sp.form === "broad" ? 1 : 0.8),
+      across: random(-0.9, 0.2), // mostly on one side, the side out of the sun
+      r: random(0.012, 0.024),
+      dots: Array.from({ length: 4 }, () => [random(-1, 1), random(-0.6, 0.6)]),
+    }));
+    this.lichen = new Set();
+    if (this.boughs && this.mossy > 0.45) for (let k = 0; k < this.boughs.length; k++) if (random() < this.mossy * 0.35) this.lichen.add(k);
+  }
+
+  trunkHalf() {
+    return this.sp.form === "broad" ? this.trunkW * 0.5 : this.sp.trunk[0] * 0.5;
+  }
+
+  showMoss(light) {
+    if (!this.moss.length) return;
+    let t = this.tall;
+    let colour = plantTint([104, 146, 56], light);
+    strokeJoin(ROUND);
+    for (let m of this.moss) {
+      let [x, y] = this.at(m.across * this.trunkHalf(), m.up);
+      let r = m.r * t;
+      fill(...colour);
+      stroke(...INK);
+      strokeWeight(max(0.8, t * 0.003));
+      beginShape();
+      for (let i = 0; i < 10; i++) {
+        let a = (i / 10) * TWO_PI;
+        let bump = i % 2 ? 0.75 : 1.05;
+        vertex(x + cos(a) * r * bump, y + sin(a) * r * 0.7 * bump);
+      }
+      endShape(CLOSE);
+      strokeWeight(max(1.2, t * 0.005));
+      for (let [dx, dy] of m.dots) point(x + dx * r * 0.6, y + dy * r * 0.5);
+    }
+    // a mossy collar round the foot
+    let w = this.trunkHalf() * t * (this.sp.stems || 1);
+    fill(...colour);
+    stroke(...INK);
+    strokeWeight(max(0.8, t * 0.003));
+    let [fx, fy] = this.at(0, 0, true);
+    beginShape();
+    for (let i = 0; i <= 12; i++) {
+      let a = PI + (i / 12) * PI;
+      vertex(fx + cos(a) * w * 1.7 * (1 + sin(i * 1.9) * 0.1), fy + sin(a) * w * 0.5 * this.mossy);
+    }
+    endShape(CLOSE);
+  }
+
+  // old man's beard: pale grey-green strands hanging from a bough
+  showLichen(stem, move, light) {
+    let t = this.tall;
+    let [x, y] = move(stem[floor(stem.length * 0.6)]);
+    stroke(...plantTint([186, 196, 160], light));
+    strokeWeight(max(1, t * 0.0035));
+    noFill();
+    let sway = calm ? 0 : sin(frameCount * 0.04 + x * 0.1) * wind(this.x) * t * 0.004;
+    for (let k = -2; k <= 2; k++) {
+      let long = t * (0.035 + abs(k) * -0.005 + 0.012);
+      beginShape();
+      for (let i = 0; i <= 4; i++) vertex(x + k * t * 0.004 + sway * (i / 4) + sin(i * 2 + k) * t * 0.002, y + (long * i) / 4);
+      endShape();
+    }
   }
 
   // "a western red cedar (Thuja plicata)"
@@ -472,6 +543,7 @@ class Conifer extends Woody {
     for (let [a, b] of [[0, 1], [1, 2], [2, 3], [7, 6], [6, 5], [5, 4]]) penLine(...trunk[a], ...trunk[b], thick, 3, a);
     penLine(...this.at(0, this.trunkTop), ...this.at(0, this.sp.leader === "flat" ? 0.86 : 0.9), thick * 0.9, 3, 7);
     this.barkMarks(thick);
+    this.showMoss(light);
 
     for (let [k, b] of this.boughs.entries()) {
       let { line: stem, spray, lines, ticks } = this.branch(b);
@@ -497,6 +569,7 @@ class Conifer extends Woody {
       }
       strokeWeight(thick * 0.3);
       for (let [p, q] of ticks) line(...move(p, 1.2), ...move(q, 1.2));
+      if (this.lichen.has(k)) this.showLichen(stem, move, light);
     }
 
     let top = this.leader();
@@ -669,6 +742,7 @@ class Broadleaf extends Woody {
       line(...this.at(w * 0.5, 0.05), ...this.at(w * 1.3, 0));
     }
     for (let limb of this.limbs) if (limb.depth === 0) this.barkMarks(limb, thick);
+    this.showMoss(light);
 
     // the clumps of leaves, each moving a little on its own
     for (let [k, c] of this.clumps.entries()) {

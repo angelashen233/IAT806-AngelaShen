@@ -96,6 +96,8 @@ class Landscape {
     this.born = 0; // when this view started being sketched in, in milliseconds. 0: it was already there
     this.world = null; // what World.js grew for them
     this.trees = [];
+    this.plants = [];
+    this.near = []; // the trees and plants, back to front
   }
 
   get scene() {
@@ -422,6 +424,9 @@ class Landscape {
     // how wet the ground is along the meadow: a layer of noise that picks which trees grow where
     let soak = random(1000);
     this.trees = spots.map(({ x, y, size, turn, under }) => makeTree(x, y, tall * size, turn, w.woods, noise(soak + x * 0.0016), under));
+    // the ferns, moss, lilies, sedges and grasses (Plants.js), and everything near, drawn back to front
+    this.plants = growPlants(this.trees, w.woods, reach);
+    this.near = [...this.trees, ...this.plants].sort((a, b) => a.y - b.y);
     // Their watercolour isn't painted all at once (there are dozens, all the way round): each is painted
     // when it first comes into sight, and the rest a few at a time while nothing else is happening.
   }
@@ -672,11 +677,16 @@ class Landscape {
       let lean = wind(x) * 7;
       for (let [out, tall] of blades) line(x + out * 0.4, y, x + out + lean * (tall / 12), y - tall);
     }
-    for (let tree of this.trees) {
-      let half = tree.tall * (tree.sp.bush ? 1.2 : 0.6); // bushes are wider than they're tall
-      if (tree.x + fx + half < 0 || tree.x + fx - half > width) continue;
-      this.ready(tree);
-      tree.show(this.light);
+    for (let thing of this.near) {
+      if (thing instanceof Plant) {
+        if (thing.x + fx + thing.half < 0 || thing.x + fx - thing.half > width) continue;
+        thing.show(this.light);
+        continue;
+      }
+      let half = thing.tall * (thing.sp.bush ? 1.2 : 0.6); // bushes are wider than they're tall
+      if (thing.x + fx + half < 0 || thing.x + fx - half > width) continue;
+      this.ready(thing);
+      thing.show(this.light);
     }
 
     // a flower for everything anyone has written: it starts growing as soon as it's sent, and is open by

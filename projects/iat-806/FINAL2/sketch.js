@@ -51,9 +51,30 @@ function fromScreen(x, y) {
   return [x - sx, y - sy];
 }
 
-// look somewhere: by how much, or straight back to the bench
+// The meadow goes all the way round, like a circle: look past the far right and you come back in from the
+// far left, and keep going to find them again. At the place where it joins, the view turns through a
+// moment of mist (paper), as if you'd turned round on the spot.
+let turnedAt = -1e6; // when the view last went round the join, in milliseconds
+function wrapYaw(yaw) {
+  if (yaw <= YAW_MAX && yaw >= -YAW_MAX) return yaw;
+  let round = yaw > YAW_MAX ? -2 * YAW_MAX : 2 * YAW_MAX;
+  cam.yaw += round; // the camera jumps with it, so it doesn't sweep all the way back across
+  if (press) press.yaw += round;
+  turnedAt = millis();
+  return yaw + round;
+}
+
+function showTurning() {
+  let t = (millis() - turnedAt) / 650;
+  if (t >= 1) return;
+  noStroke();
+  fill(...PAPER, 255 * (1 - t) * (1 - t));
+  rect(0, 0, width, height);
+}
+
+// look somewhere: by how much, or straight back to them
 function look(yaw, pitch, absolute = false) {
-  cam.toYaw = constrain(absolute ? yaw : cam.toYaw + yaw, -YAW_MAX, YAW_MAX);
+  cam.toYaw = absolute ? yaw : wrapYaw(cam.toYaw + yaw);
   cam.toPitch = constrain(absolute ? pitch : cam.toPitch + pitch, 0, 1);
   // cards opened on the view would be left behind
   if (!el("reading").classList.contains("in-list")) openButterfly(null);
@@ -67,13 +88,10 @@ function moveCamera() {
   cam.pitch += (cam.toPitch - cam.pitch) * ease;
   if (abs(cam.toYaw - cam.yaw) < 0.0005) cam.yaw = cam.toYaw;
   if (abs(cam.toPitch - cam.pitch) < 0.0005) cam.pitch = cam.toPitch;
-  // the way back only shows once the bench is out of sight (behind the chat panel counts as out of sight)
+  // the way back only shows once they're out of sight (behind the chat panel counts as out of sight)
   let [bx, by] = toScreen(sitter.x(), sitter.y());
   let away = bx < 30 || bx > chatPanelEdge() - 30 || by < 0 || by > height - 10;
   if (el("look-back").hidden === away) el("look-back").hidden = !away;
-  let [atLeft, atRight] = [cam.toYaw <= -YAW_MAX, cam.toYaw >= YAW_MAX];
-  if (el("look-left").disabled !== atLeft) el("look-left").disabled = atLeft;
-  if (el("look-right").disabled !== atRight) el("look-right").disabled = atRight;
 }
 
 // where the chat panel's left edge is on the view (or the view's right edge, when the chat is under it).
@@ -265,7 +283,7 @@ function mouseDragged() {
   if (!press.dragged) look(0, 0); // closes the cards
   press.dragged = true;
   // the world follows the hand: drag it right to look left, down to look up
-  cam.toYaw = constrain(press.yaw - dx / panX(), -YAW_MAX, YAW_MAX);
+  cam.toYaw = wrapYaw(press.yaw - dx / panX());
   cam.toPitch = constrain(press.pitch + dy / panY(), 0, 1);
   return false;
 }
@@ -319,6 +337,7 @@ function draw() {
   for (let butterfly of butterflies) butterfly.show(butterfly === chosen || butterfly === hoverOn);
   pop();
   landscape.showGrain();
+  showTurning(); // the mist where the meadow joins round
   landscape.paintAhead(); // the trees out of sight get their watercolour a few at a time (Landscape.js)
 
   // the music follows them, and where you're looking (Music.js)
@@ -495,8 +514,10 @@ function openButterfly(butterfly, inList = false) {
   if (!butterfly) return;
   let kind = butterfly.name();
   el("reading-kind").textContent = butterfly.entry.drawing
-    ? "A butterfly they drew themselves."
+    ? "A butterfly made from their own drawing or handwriting."
     : kind[0].toUpperCase() + kind.slice(1) + ", a butterfly that lives in British Columbia.";
+  el("reading-picture").hidden = !butterfly.entry.drawing;
+  if (butterfly.entry.drawing) el("reading-picture").src = butterfly.entry.drawing;
   el("reading-asked").textContent = butterfly.entry.asked || "What inspires them";
   el("reading-leaf").hidden = butterfly.doing !== "home" || inList; // its leaf has fallen once it's on its flower
   for (let part of ["life", "inspires"]) {

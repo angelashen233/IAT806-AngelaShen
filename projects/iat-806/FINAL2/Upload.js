@@ -10,7 +10,7 @@
 const Upload = (() => {
   const PEERJS = "https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js";
   const QR = "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js";
-  const SIZE = 160; // the drawing is kept this big: enough for a butterfly, small enough to save
+  const SIZE = 240; // the picture is kept this big: enough to read handwriting, small enough to save
   let peer = null;
   let waiting = new Map(); // entry id -> the chat message offering to draw it
   let online = /^https?:$/.test(location.protocol) && !/^(localhost|127\.|\[::1\]|0\.0\.0\.0)/.test(location.hostname);
@@ -83,7 +83,7 @@ const Upload = (() => {
     waiting.delete(id);
     message?.remove();
     window.Music?.cue("land", 200);
-    chat("note", "Your drawing is flying now, with your words.");
+    chat("note", "Your picture is flying now, with your words.");
     return true;
   }
 
