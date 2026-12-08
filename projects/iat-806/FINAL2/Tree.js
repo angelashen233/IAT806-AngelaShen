@@ -1,7 +1,16 @@
-// The trees close by are western red cedars, the tree of the B.C. coast, and the wind that moves them
-// and the grass.
-// A cedar's top leans over, its branches sweep down and turn up at the ends (like a J), flat sprays of
-// foliage hang from them like fringes, and its trunk is reddish, stringy, and wide and fluted at the foot.
+// The trees close by, grown procedurally from a table of trees that live in British Columbia, and the
+// wind that moves them and the grass.
+//
+// Two growers make them all:
+//   Conifer:   boughs up a trunk, with a crown shape (cone, spire, column or a pine's round top), how
+//              the boughs sag and lift, what the foliage does (cedar fronds, weeping strands, a fir's
+//              flat pads, a pine's needle tufts) and how the top grows (leaning, nodding, straight).
+//   Broadleaf: a trunk that splits and splits again (recursive branching), each species with its own
+//              angles, lengths and lean, ending in clumps of leaves; the bark drawn the way it looks.
+// Every tree is different, even of the same kind. Which kinds grow depends on the place (FORESTS), and
+// along the meadow a layer of noise for how wet the ground is picks between them, so cedars and alders
+// gather where it's damp and pines and oaks where it's dry. (The layered-noise idea is from
+// simeonradivoev's 2d-procgen, where one noise layer masks another; none of its code is used.)
 
 // How hard the wind blows at x: about -0.6 to 1.4. Gusts come from the left and travel across.
 function wind(x) {
@@ -9,14 +18,134 @@ function wind(x) {
   return sin(frameCount * 0.02 - x * 0.004) * 0.35 + (noise(frameCount * 0.007 - x * 0.0012 + 50) - 0.3) * 1.5;
 }
 
-const CEDAR_GREEN = [62, 112, 80];
-const CEDAR_LIGHT = [96, 146, 92];
-const CEDAR_BARK = [156, 88, 64];
+// --- the trees of B.C. -------------------------------------------------------------------------
+// wet: the ground it likes, 0 dry to 1 wet. size: how tall, beside the others.
+// Conifers: base (where the boughs start, up the trunk), boughs (how many a side), wide, profile, rise /
+// sag / lift (the shape of a bough), hang (how deep its foliage is), foliage, leader, trunk, bark.
+// Broadleaf: trunk (how long), width, splits, spread (radians), ratio (each branch to the last), depth,
+// up (how much the branches turn upward), gnarl, clump (leaf clump sizes), clumps (their style), leaves.
+const SPECIES = {
+  "western red cedar": {
+    form: "conifer", latin: "Thuja plicata", wet: 0.85, size: [0.95, 1.1],
+    base: 0.2, boughs: [7, 10], wide: 0.36, profile: "cone", rise: [-0.01, 0.05], sag: [0.05, 0.1], lift: [0.02, 0.05], hang: [0.05, 0.085],
+    foliage: "fronds", leader: "lean", trunk: [0.045, 0.085], bark: [156, 88, 64], barkLines: "stringy", green: [62, 112, 80], light: [96, 146, 92],
+  },
+  "yellow cedar": {
+    form: "conifer", latin: "Callitropsis nootkatensis", wet: 0.75, size: [0.85, 1],
+    base: 0.16, boughs: [8, 11], wide: 0.28, profile: "cone", rise: [0.01, 0.05], sag: [0.02, 0.05], lift: [0.005, 0.02], hang: [0.08, 0.13],
+    foliage: "weep", leader: "nod", trunk: [0.04, 0.07], bark: [150, 122, 104], barkLines: "stringy", green: [86, 120, 96], light: [120, 150, 110],
+  },
+  "western hemlock": {
+    form: "conifer", latin: "Tsuga heterophylla", wet: 0.8, size: [0.95, 1.1],
+    base: 0.18, boughs: [8, 11], wide: 0.32, profile: "cone", rise: [-0.02, 0.02], sag: [0.07, 0.12], lift: [0, 0.02], hang: [0.035, 0.06],
+    foliage: "lacy", leader: "nod", trunk: [0.038, 0.07], bark: [112, 84, 72], barkLines: "furrowed", green: [56, 100, 74], light: [88, 132, 92],
+  },
+  "Douglas fir": {
+    form: "conifer", latin: "Pseudotsuga menziesii", wet: 0.45, size: [1, 1.15],
+    base: 0.34, boughs: [6, 9], wide: 0.3, profile: "cone", rise: [-0.01, 0.03], sag: [0.01, 0.04], lift: [0.01, 0.03], hang: [0.03, 0.05],
+    foliage: "pads", leader: "straight", trunk: [0.05, 0.09], bark: [120, 92, 78], barkLines: "furrowed", green: [70, 108, 72], light: [104, 138, 90],
+  },
+  "Sitka spruce": {
+    form: "conifer", latin: "Picea sitchensis", wet: 0.9, size: [1, 1.15],
+    base: 0.2, boughs: [7, 10], wide: 0.32, profile: "cone", rise: [-0.03, 0], sag: [0.02, 0.06], lift: [0.03, 0.06], hang: [0.03, 0.05],
+    foliage: "pads", stiff: true, leader: "spike", trunk: [0.045, 0.08], bark: [138, 116, 100], barkLines: "plated", green: [72, 110, 100], light: [104, 140, 122],
+  },
+  "Engelmann spruce": {
+    form: "conifer", latin: "Picea engelmannii", wet: 0.6, size: [0.95, 1.1],
+    base: 0.12, boughs: [8, 11], wide: 0.24, profile: "spire", rise: [-0.03, 0], sag: [0.03, 0.06], lift: [0.02, 0.05], hang: [0.03, 0.045],
+    foliage: "pads", stiff: true, leader: "spike", trunk: [0.035, 0.06], bark: [130, 110, 98], barkLines: "plated", green: [84, 118, 114], light: [112, 146, 136],
+  },
+  "subalpine fir": {
+    form: "conifer", latin: "Abies lasiocarpa", wet: 0.55, size: [0.85, 1],
+    base: 0.06, boughs: [9, 12], wide: 0.2, profile: "spire", rise: [-0.02, 0.01], sag: [0.02, 0.05], lift: [0.005, 0.02], hang: [0.025, 0.04],
+    foliage: "pads", leader: "spike", trunk: [0.03, 0.05], bark: [150, 146, 140], barkLines: "smooth", green: [66, 104, 86], light: [96, 134, 108],
+  },
+  "lodgepole pine": {
+    form: "conifer", latin: "Pinus contorta", wet: 0.3, size: [0.95, 1.1],
+    base: 0.58, boughs: [3, 5], wide: 0.2, profile: "round", rise: [0.03, 0.08], sag: [0, 0.02], lift: [0.01, 0.03], hang: [0.045, 0.07],
+    foliage: "tufts", leader: "flat", trunk: [0.028, 0.045], bark: [128, 100, 80], barkLines: "plated", green: [96, 124, 72], light: [124, 148, 84],
+  },
+  "ponderosa pine": {
+    form: "conifer", latin: "Pinus ponderosa", wet: 0.1, size: [1, 1.12],
+    base: 0.48, boughs: [3, 5], wide: 0.32, profile: "round", rise: [0.02, 0.07], sag: [0.01, 0.04], lift: [0.02, 0.04], hang: [0.06, 0.09],
+    foliage: "tufts", leader: "flat", trunk: [0.045, 0.075], bark: [196, 130, 80], barkLines: "plated", green: [104, 132, 76], light: [132, 154, 88],
+  },
+  "western larch": {
+    form: "conifer", latin: "Larix occidentalis", wet: 0.35, size: [0.95, 1.1],
+    base: 0.36, boughs: [5, 8], wide: 0.2, profile: "cone", rise: [0, 0.04], sag: [0.02, 0.05], lift: [0.01, 0.03], hang: [0.03, 0.05],
+    foliage: "tufts", sparse: true, leader: "straight", trunk: [0.04, 0.065], bark: [150, 96, 72], barkLines: "plated", green: [176, 168, 84], light: [208, 186, 96],
+  },
+  "bigleaf maple": {
+    form: "broad", latin: "Acer macrophyllum", wet: 0.7, size: [0.85, 0.95],
+    trunk: 0.34, width: 0.06, splits: 3, spread: 0.95, ratio: 0.72, depth: 3, up: 0.15, gnarl: 0.03, clump: [0.1, 0.16], clumps: "round",
+    leaves: [[96, 146, 72], [122, 164, 80], [150, 172, 78], [196, 176, 72]], bark: [124, 104, 88], barkLines: "furrowed",
+  },
+  "red alder": {
+    form: "broad", latin: "Alnus rubra", wet: 0.95, size: [0.8, 0.92],
+    trunk: 0.42, width: 0.04, splits: 2, spread: 0.6, ratio: 0.72, depth: 4, up: 0.35, gnarl: 0.02, clump: [0.07, 0.11], clumps: "dots",
+    leaves: [[84, 128, 70], [110, 148, 80]], bark: [184, 184, 174], barkLines: "patches",
+  },
+  "paper birch": {
+    form: "broad", latin: "Betula papyrifera", wet: 0.6, size: [0.75, 0.88],
+    trunk: 0.4, width: 0.035, splits: 2, spread: 0.55, ratio: 0.72, depth: 4, up: 0.3, gnarl: 0.025, clump: [0.06, 0.1], clumps: "dots",
+    leaves: [[132, 170, 80], [196, 186, 80]], bark: [242, 240, 232], barkLines: "birch",
+  },
+  "trembling aspen": {
+    form: "broad", latin: "Populus tremuloides", wet: 0.5, size: [0.8, 0.92],
+    trunk: 0.5, width: 0.035, splits: 2, spread: 0.45, ratio: 0.68, depth: 3, up: 0.5, gnarl: 0.015, clump: [0.06, 0.09], clumps: "dots",
+    leaves: [[150, 180, 80], [222, 196, 70]], bark: [214, 218, 200], barkLines: "aspen",
+  },
+  arbutus: {
+    form: "broad", latin: "Arbutus menziesii", wet: 0.15, size: [0.68, 0.8],
+    trunk: 0.22, width: 0.055, splits: 3, spread: 1.15, ratio: 0.78, depth: 3, up: 0.05, gnarl: 0.07, clump: [0.09, 0.13], clumps: "round",
+    leaves: [[52, 98, 64], [74, 118, 70]], bark: [186, 84, 48], barkLines: "peel",
+  },
+  "Garry oak": {
+    form: "broad", latin: "Quercus garryana", wet: 0.1, size: [0.68, 0.8],
+    trunk: 0.3, width: 0.07, splits: 3, spread: 1.3, ratio: 0.7, depth: 3, up: -0.05, gnarl: 0.08, clump: [0.08, 0.12], clumps: "lobed",
+    leaves: [[92, 120, 64], [120, 140, 70]], bark: [110, 104, 96], barkLines: "furrowed",
+  },
+  "black cottonwood": {
+    form: "broad", latin: "Populus trichocarpa", wet: 0.85, size: [0.95, 1.08],
+    trunk: 0.45, width: 0.06, splits: 2, spread: 0.5, ratio: 0.74, depth: 3, up: 0.45, gnarl: 0.02, clump: [0.09, 0.13], clumps: "round",
+    leaves: [[88, 124, 72], [130, 150, 84]], bark: [128, 124, 112], barkLines: "furrowed",
+  },
+};
+
+// which trees grow where, and how often (Scenes.js names the forest)
+const FORESTS = {
+  coast: { "western red cedar": 4, "western hemlock": 3, "Douglas fir": 3, "Sitka spruce": 1.5, "yellow cedar": 1, "bigleaf maple": 2.5, "red alder": 2, arbutus: 0.8, "black cottonwood": 1 },
+  "dry coast": { "Douglas fir": 3, arbutus: 2.5, "Garry oak": 2.5, "western red cedar": 2, "bigleaf maple": 2, "red alder": 1 },
+  rockies: { "Engelmann spruce": 3, "subalpine fir": 3, "lodgepole pine": 3, "Douglas fir": 2, "western larch": 1.5, "trembling aspen": 2, "paper birch": 1 },
+  interior: { "ponderosa pine": 3, "Douglas fir": 3, "western larch": 2, "lodgepole pine": 2, "trembling aspen": 2, "paper birch": 2, "black cottonwood": 1.5, "western red cedar": 1, "western hemlock": 1 },
+};
+
+// One tree for this spot: a kind from the forest, more likely the wetter or drier it is here (wet: 0 to 1)
+function makeTree(x, y, tall, turn, forest, wet) {
+  let mix = Object.entries(FORESTS[forest] || FORESTS.coast).map(([name, often]) => [name, often * max(0.05, 1.1 - abs(wet - SPECIES[name].wet) * 1.4)]);
+  let pick = random(mix.reduce((sum, [, w]) => sum + w, 0));
+  let name = mix[mix.length - 1][0];
+  for (let [n, w] of mix) {
+    if ((pick -= w) <= 0) {
+      name = n;
+      break;
+    }
+  }
+  let sp = SPECIES[name];
+  return sp.form === "broad" ? new Broadleaf(x, y, tall, turn, name) : new Conifer(x, y, tall, turn, name);
+}
+
+const jitter = (c, much = 12) => c.map((part) => constrain(part + random(-much, much), 0, 255));
+const range = ([a, b]) => random(a, b);
 
 // What every tree does: bend in the wind, and shake when it's clicked.
 class Woody {
-  constructor(x, y, tall, turn) {
-    Object.assign(this, { x, y, tall, turn });
+  constructor(x, y, tall, turn, name) {
+    this.name = name;
+    this.sp = SPECIES[name];
+    this.kind = name;
+    Object.assign(this, { x, y, turn });
+    this.tall = tall * range(this.sp.size);
   }
 
   // a place on the tree, bent by the wind: the top moves most. still: where it is with no wind.
@@ -39,125 +168,248 @@ class Woody {
   bend(up) {
     return this.at(0, up)[0] - this.at(0, up, true)[0];
   }
+
+  // "a western red cedar (Thuja plicata)"
+  title() {
+    return (/^[aeiou]/i.test(this.name) ? "An " : "A ") + this.name + " (" + this.sp.latin + ")";
+  }
 }
 
-class Tree extends Woody {
-  // x and y: the foot of the trunk. tall: how tall. turn: -1 mirrors it.
-  constructor(x, y, tall, turn) {
-    super(x, y, tall, turn);
-    this.kind = "cedar";
-    // The boughs, from the bottom up. The two sides don't grow at the same height: they take turns
-    // up the trunk, and now and then one is missing. Each sags under its foliage and lifts at the tip,
-    // and the foliage hangs in uneven tassels, deepest in the middle of the bough.
-    let many = floor(random(6, 10));
-    let wide = random(0.85, 1.2);
-    let droop = random(0.8, 1.3);
+// the smallest outline round some points (for a pine's tufts)
+function hull(points) {
+  let p = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  let cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  let half = (list) => {
+    let out = [];
+    for (let q of list) {
+      while (out.length >= 2 && cross(out[out.length - 2], out[out.length - 1], q) <= 0) out.pop();
+      out.push(q);
+    }
+    out.pop();
+    return out;
+  };
+  return [...half(p), ...half(p.reverse())];
+}
+
+// how wide a conifer's crown is, from the bottom of its boughs (u = 0) to the top (u = 1)
+function crownProfile(kind, u) {
+  if (kind === "spire") return 0.55 * pow(1 - u, 1.2) + 0.08;
+  if (kind === "column") return 0.75 * (1 - pow(u, 3)) + 0.1;
+  if (kind === "round") return 0.3 + 0.7 * sin(PI * min(1, 0.25 + u * 0.75));
+  return pow(1 - u, 0.9) + 0.06;
+}
+
+// ===================================================================================================
+class Conifer extends Woody {
+  constructor(x, y, tall, turn, name) {
+    super(x, y, tall, turn, name);
+    let sp = this.sp;
+    this.base = sp.base + random(-0.04, 0.04);
+    let many = floor(range(sp.boughs));
+    let wide = random(0.85, 1.15);
     this.boughs = [];
     for (let k = 0; k < many; k++) {
       for (let side of [-1, 1]) {
-        if (k > 1 && random() < 0.12) continue; // a gap
-        let up = 0.24 + ((k + (side > 0 ? 0.5 : 0)) / many) * 0.64 + random(-0.015, 0.015);
-        if (up > 0.9) continue;
-        let out = (0.34 * (1 - (up - 0.22) / 0.78) + 0.05) * random(0.75, 1.2) * wide;
-        let tassels = floor(random(4, 8));
-        this.boughs.push({
-          up,
-          out,
-          side,
-          rise: random(-0.01, 0.05),
-          sag: random(0.04, 0.11) * droop * (0.6 + out * 1.6),
-          lift: random(0.015, 0.05),
-          hang: random(0.045, 0.085) * droop * (0.7 + out),
-          tassels: Array.from({ length: tassels }, (_, i) => ({
-            f: lerp(0.22, 0.95, i / (tassels - 1)) + random(-0.06, 0.06),
-            long: random(0.5, 1.2),
-            lean: random(0.45, 1.1),
-            ticks: floor(random(2, 4)),
-          })),
+        if (k > 1 && random() < 0.12) continue; // a gap, where a bough broke off
+        let u = (k + (side > 0 ? 0.5 : 0)) / many;
+        let up = lerp(this.base, 0.9, u) + random(-0.015, 0.015);
+        if (up > 0.92) continue;
+        let out = (sp.wide * crownProfile(sp.profile, u) + 0.04) * random(0.75, 1.2) * wide;
+        let b = {
+          up, out, side,
+          rise: range(sp.rise),
+          sag: range(sp.sag) * (0.6 + out * 1.6),
+          lift: range(sp.lift),
+          hang: range(sp.hang) * (0.7 + out),
           light: random() < 0.45,
-        });
+        };
+        let n = (lo, hi) => floor(random(lo, hi));
+        if (sp.foliage === "fronds" || sp.foliage === "lacy") {
+          let count = sp.foliage === "lacy" ? n(6, 10) : n(4, 8);
+          b.bits = Array.from({ length: count }, (_, i) => ({ f: lerp(0.22, 0.95, i / (count - 1)) + random(-0.05, 0.05), long: random(0.5, 1.2), lean: random(0.45, 1.1), ticks: n(2, 4) }));
+        } else if (sp.foliage === "weep") {
+          let count = n(5, 9);
+          b.bits = Array.from({ length: count }, (_, i) => ({ f: lerp(0.25, 1, i / (count - 1)) + random(-0.04, 0.04), long: random(0.6, 1.25) }));
+        } else if (sp.foliage === "pads") {
+          b.bits = Array.from({ length: n(4, 7) }, () => random(0.75, 1.25));
+        } else {
+          let count = sp.sparse ? n(2, 4) : n(2, 5);
+          b.bits = Array.from({ length: count }, (_, i) => ({ f: lerp(0.55, 1, count === 1 ? 1 : i / (count - 1)) + random(-0.05, 0.05), size: random(0.7, 1.2), tip: random(-0.6, 0.6) }));
+        }
+        this.boughs.push(b);
       }
     }
     this.boughs.sort((a, b) => b.up - a.up); // the top first, so the lower ones are in front
-    this.green = CEDAR_GREEN.map((part) => part + random(-12, 12));
-    this.light = CEDAR_LIGHT.map((part) => part + random(-12, 12));
+    this.green = jitter(sp.green);
+    this.light = jitter(sp.light);
+    this.trunkTop = max(0.32, this.base + 0.06);
   }
 
-  // whether a point is on the tree: inside its outline, roughly
   contains(px, py) {
     let up = (this.y - py) / this.tall;
     if (up < 0 || up > 1) return false;
-    let half = (0.34 * (1 - max(0, up - 0.22) / 0.78) + 0.08) * this.tall;
-    return abs(px - this.x) < half;
+    if (up < this.base) return abs(px - this.x) < max(this.sp.trunk[1], 0.05) * this.tall;
+    let u = (up - this.base) / (0.95 - this.base);
+    return abs(px - this.x) < (this.sp.wide * crownProfile(this.sp.profile, min(1, u)) + 0.1) * this.tall;
   }
 
   trunk(still = false) {
-    return [[-0.08, 0], [-0.045, 0.035], [-0.028, 0.14], [-0.02, 0.32], [0.02, 0.32], [0.026, 0.14], [0.042, 0.035], [0.085, 0]].map(([out, up]) => this.at(out, up, still));
+    let [w, flare] = this.sp.trunk;
+    let top = this.trunkTop;
+    return [[-flare, 0], [-w * 1.1, 0.035], [-w * 0.72, top * 0.45], [-w * 0.48, top], [w * 0.48, top], [w * 0.72, top * 0.45], [w * 1.1, 0.035], [flare, 0]].map(([o, u]) => this.at(o, u, still));
   }
 
-  // One bough: the line it grows along (out a little, sagging, then lifting at the tip, like a J), the
-  // foliage around it (a crescent, thin at the trunk and the tip, deepest in the middle), and the
-  // tassels of foliage hanging from it.
+  // One bough: the line it grows along (out, sagging, and lifting at the tip), the outline of its foliage
+  // to paint, and the pen lines for the foliage, all in the tree's own measure until the end.
   branch(b, still = false) {
     let { up, out, side, rise, sag, lift, hang } = b;
     let along = (f) => [side * out * f, up + rise * f - sag * pow(f, 1.5) + lift * pow(max(0, (f - 0.68) / 0.32), 2)];
-    let depth = (f) => hang * pow(sin(PI * constrain((f - 0.06) / 0.98, 0, 1)), 0.7);
     let fs = [0, 0.12, 0.25, 0.38, 0.5, 0.62, 0.74, 0.86, 1];
     let line = fs.map(along);
-    let top = fs.map((f) => { let [o, u] = along(f); return [o, u + depth(f) * 0.22]; });
-    let tassels = b.tassels.map(({ f, long, lean }) => {
-      let [o, u] = along(f);
-      let d = max(depth(f), hang * 0.25) * long;
-      // a frond: out along the bough first, then drooping
-      return [[o, u], [o + side * d * lean * 0.45, u - d * 0.3], [o + side * d * lean * 0.7, u - d * 0.68], [o + side * d * lean * 0.78, u - d]];
-    });
-    // the underside follows the tassel ends, so it's uneven
-    let under = [...tassels].reverse().map((t) => t[t.length - 1]);
-    let spray = [...top, ...under, line[0]];
+    let lines = []; // the foliage's pen lines
+    let ticks = []; // and its short marks
+    let spray;
+    let style = this.sp.foliage;
+
+    if (style === "fronds" || style === "lacy") {
+      // fronds droop off the bough, out along it first: a cedar's flat sprays, or a hemlock's finer ones
+      let depth = (f) => hang * pow(sin(PI * constrain((f - 0.06) / 0.98, 0, 1)), 0.7);
+      let top = fs.map((f) => { let [o, u] = along(f); return [o, u + depth(f) * 0.22]; });
+      let fronds = b.bits.map(({ f, long, lean }) => {
+        let [o, u] = along(f);
+        let d = max(depth(f), hang * 0.25) * long;
+        return [[o, u], [o + side * d * lean * 0.45, u - d * 0.3], [o + side * d * lean * 0.7, u - d * 0.68], [o + side * d * lean * 0.78, u - d]];
+      });
+      lines = fronds;
+      b.bits.forEach(({ ticks: many }, n) => {
+        let p = fronds[n];
+        for (let i = 0; i < many; i++) {
+          let [x1, y1] = p[1 + (i % 3)];
+          let s = (i % 2 ? -1 : 1) * side;
+          ticks.push([[x1, y1], [x1 + s * hang * 0.18, y1 - hang * 0.2]]);
+        }
+      });
+      spray = [...top, ...[...fronds].reverse().map((p) => p[p.length - 1]), line[0]];
+    } else if (style === "weep") {
+      // long strands hanging straight down from the bough, like a curtain: a yellow cedar
+      let strands = b.bits.map(({ f, long }) => {
+        let [o, u] = along(f);
+        let d = hang * long * (0.5 + f * 0.6);
+        return [[o, u], [o + side * 0.004, u - d * 0.5], [o + side * 0.01, u - d]];
+      });
+      lines = strands;
+      for (let s of strands) for (let k = 1; k < 3; k++) {
+        let [x1, y1] = s[k];
+        ticks.push([[x1, y1], [x1 - hang * 0.12, y1 + hang * 0.1]], [[x1, y1], [x1 + hang * 0.12, y1 + hang * 0.1]]);
+      }
+      let top = fs.map((f) => { let [o, u] = along(f); return [o, u + hang * 0.12]; });
+      spray = [...top, ...[...strands].reverse().map((s) => s[2]), line[0]];
+    } else if (style === "pads") {
+      // a flat layer of foliage along the bough, its top edge in soft bumps: a fir's or a spruce's
+      let bumps = b.bits;
+      let topEdge = [];
+      let under = [];
+      for (let i = 0; i <= bumps.length * 2; i++) {
+        let f = lerp(0.12, 1.04, i / (bumps.length * 2));
+        let [o, u] = along(min(f, 1));
+        o += side * out * max(0, f - 1);
+        let bump = i % 2 ? bumps[(i - 1) / 2] : 0.55;
+        let thick = hang * (1 - f * 0.45);
+        topEdge.push([o, u + thick * bump]);
+        under.push([o, u - thick * 0.45]);
+      }
+      lines = [topEdge];
+      let stiff = this.sp.stiff;
+      for (let i = 1; i < under.length; i += 2) {
+        let [o, u] = under[i];
+        ticks.push([[o, u], [o + side * hang * (stiff ? 0.25 : 0.1), u - hang * (stiff ? 0.25 : 0.35)]]);
+      }
+      spray = [...topEdge, ...under.reverse()];
+    } else {
+      // tufts of long needles near the ends of the branches: a pine's, or a larch's
+      let circles = [];
+      for (let { f, size, tip } of b.bits) {
+        let [o, u] = along(f);
+        let r = hang * size;
+        let c = [o + side * r * 0.3, u + r * 0.35];
+        lines.push([[o, u], c]); // the twig out to it
+        for (let k = 0; k < (this.sp.sparse ? 6 : 9); k++) {
+          let a = lerp(-0.4, PI + 0.4, k / (this.sp.sparse ? 5 : 8)) + tip * 0.3;
+          ticks.push([c, [c[0] + cos(a) * r, c[1] + sin(a) * r * 0.85]]);
+        }
+        for (let k = 0; k < 8; k++) circles.push([c[0] + cos((k / 8) * TWO_PI) * r * 0.95, c[1] + sin((k / 8) * TWO_PI) * r * 0.8]);
+      }
+      spray = hull(circles);
+    }
+
     let place = ([o, u]) => this.at(o, u, still);
-    return { line: line.map(place), spray: spray.map(place), tassels: tassels.map((t) => t.map(place)) };
+    return {
+      line: line.map(place),
+      spray: spray.map(place),
+      lines: lines.map((l) => l.map(place)),
+      ticks: ticks.map((t) => t.map(place)),
+    };
   }
 
-  // the top, leaning over the way a cedar's leader does
+  // the top: a cedar's leans over, a hemlock's nods right over, a fir's or a spruce's points straight up
   leader(still = false) {
-    return [[0, 0.9], [0.008, 0.96], [0.03, 1], [0.055, 0.975], [0.065, 0.955]].map(([o, u]) => this.at(o, u, still));
+    let shape = {
+      lean: [[0, 0.9], [0.008, 0.96], [0.03, 1], [0.055, 0.975], [0.065, 0.955]],
+      nod: [[0, 0.88], [0.01, 0.95], [0.04, 0.99], [0.075, 0.97], [0.09, 0.925]],
+      straight: [[0, 0.88], [0.002, 0.94], [0, 1]],
+      spike: [[0, 0.88], [0.003, 1.01]],
+    }[this.sp.leader];
+    return shape ? shape.map(([o, u]) => this.at(o, u, still)) : null;
   }
 
-  // The watercolour for the trunk and each spray of foliage, painted once, the way they are with no wind.
-  // In show() each moves with its branch, and runs a little past the lines.
   paint(light) {
     let seed = round(this.x);
-    this.trunkPaint = washSprite(this.trunk(true), CEDAR_BARK, { strength: light * 0.75, spread: 3, layers: 16, seed });
+    this.trunkPaint = washSprite(this.trunk(true), this.sp.bark, { strength: light * 0.75, spread: 3, layers: 16, seed });
     this.sprayPaint = this.boughs.map((b, k) =>
-      washSprite(this.branch(b, true).spray, b.light ? this.light : this.green, {
-        strength: light * (0.72 + (k % 3) * 0.08),
-        spread: this.tall * 0.014,
-        layers: 18,
-        seed: seed + k + 1,
-      }),
+      washSprite(this.branch(b, true).spray, b.light ? this.light : this.green, { strength: light * (0.72 + (k % 3) * 0.08), spread: this.tall * 0.014, layers: 18, seed: seed + k + 1 }),
     );
+  }
+
+  barkMarks(thick) {
+    let style = this.sp.barkLines;
+    let top = this.trunkTop;
+    let [w] = this.sp.trunk;
+    stroke(...INK);
+    strokeWeight(thick * 0.45);
+    if (style === "stringy") {
+      for (let out of [-0.75, -0.3, 0.18, 0.6]) roughLine(...this.at(out * w * 1.3, 0.01), ...this.at(out * w * 0.6, top * 0.95), 2, out * 99);
+    } else if (style === "furrowed") {
+      for (let out of [-0.55, -0.1, 0.4]) for (let k = 0; k < 3; k++) {
+        let u = top * (0.08 + k * 0.3);
+        roughLine(...this.at(out * w, u), ...this.at(out * w * 0.95, u + top * 0.2), 2, out * 31 + k);
+      }
+    } else if (style === "plated") {
+      for (let k = 0; k < 7; k++) {
+        let u = top * (0.06 + k * 0.13);
+        let o = (k % 2 ? -0.35 : 0.1) * w;
+        line(...this.at(o - w * 0.3, u), ...this.at(o + w * 0.3, u + 0.004));
+      }
+    } else {
+      for (let k = 0; k < 2; k++) line(...this.at(-w * 0.2, top * (0.3 + k * 0.35)), ...this.at(w * 0.2, top * (0.3 + k * 0.35)));
+    }
   }
 
   show(light) {
     let t = this.tall;
     let thick = max(2, t * 0.008);
 
-    // the trunk, all the way up behind the branches: paper first, so the lines behind don't show through
+    // the trunk, all the way up behind the boughs: paper first, so the lines behind don't show through
     noStroke();
     fill(...PAPER);
     let trunk = this.trunk();
     landscape.shape(trunk);
     showSprite(this.trunkPaint, this.bend(0.15), 0, "multiply");
     for (let [a, b] of [[0, 1], [1, 2], [2, 3], [7, 6], [6, 5], [5, 4]]) penLine(...trunk[a], ...trunk[b], thick, 3, a);
-    penLine(...this.at(0, 0.32), ...this.at(0, 0.92), thick * 0.9, 3, 7);
-    // the stringy bark
-    stroke(...INK);
-    strokeWeight(thick * 0.45);
-    for (let out of [-0.03, -0.012, 0.008, 0.026]) roughLine(...this.at(out * 1.3, 0.01), ...this.at(out * 0.6, 0.3), 2, out * 99);
+    penLine(...this.at(0, this.trunkTop), ...this.at(0, this.sp.leader === "flat" ? 0.86 : 0.9), thick * 0.9, 3, 7);
+    this.barkMarks(thick);
 
-    // the boughs from the top down (sorted that way), so the lower ones are in front
-    this.boughs.forEach((b, k) => {
-      let { line: stem, spray, tassels } = this.branch(b);
+    for (let [k, b] of this.boughs.entries()) {
+      let { line: stem, spray, lines, ticks } = this.branch(b);
       let flutter = calm ? 0 : sin(frameCount * 0.05 + k * 1.3) * wind(this.x) * 1.4;
       let move = ([x, y], f = 1) => [x + flutter * f, y];
       noStroke();
@@ -171,78 +423,85 @@ class Tree extends Woody {
         strokeWeight(thick * lerp(1, 0.35, i / (stem.length - 1)));
         line(...move(stem[i]), ...move(stem[i + 1]));
       }
-      // the fronds droop off the bough and sway a little more than it does, each with a few short
-      // strokes for the flat sprays of scale-leaves along it
-      for (let [n, tassel] of tassels.entries()) {
-        let sway = 1 + (n % 3) * 0.25;
-        let pts = tassel.map((p) => move(p, sway));
-        strokeWeight(thick * 0.45);
+      // the foliage sways a little more than the bough
+      strokeWeight(thick * 0.45);
+      for (let l of lines) {
         beginShape();
-        for (let p of pts) vertex(...p);
+        for (let p of l) vertex(...move(p, 1.15));
         endShape();
-        strokeWeight(thick * 0.3);
-        let ticks = b.tassels[n].ticks;
-        for (let i = 0; i < ticks; i++) {
-          let [x1, y1] = pts[1 + (i % (pts.length - 1))];
-          let [x2, y2] = pts[min(pts.length - 1, 2 + (i % (pts.length - 2)))];
-          let s = (i % 2 ? -1 : 1) * b.side;
-          let mx = lerp(x1, x2, 0.4);
-          let my = lerp(y1, y2, 0.4);
-          line(mx, my, mx + s * t * 0.012, my + t * 0.014);
+      }
+      strokeWeight(thick * 0.3);
+      for (let [p, q] of ticks) line(...move(p, 1.2), ...move(q, 1.2));
+    }
+
+    let top = this.leader();
+    if (top) {
+      stroke(...INK);
+      strokeWeight(thick * 0.8);
+      noFill();
+      beginShape();
+      for (let [x, y] of top) vertex(x, y);
+      endShape();
+      if (this.sp.leader === "straight" || this.sp.leader === "spike") {
+        strokeWeight(thick * 0.35);
+        for (let u of [0.92, 0.96]) {
+          let [x, y] = this.at(0, u);
+          line(x, y, x - t * 0.02, y + t * 0.015);
+          line(x, y, x + t * 0.02, y + t * 0.015);
         }
       }
-    });
-
-    // the leaning top
-    stroke(...INK);
-    strokeWeight(thick * 0.8);
-    noFill();
-    beginShape();
-    for (let [x, y] of this.leader()) vertex(x, y);
-    endShape();
+    }
   }
 }
 
-// A bigleaf maple, the big broadleaf tree of the B.C. coast: a short, thick trunk that splits into a few
-// great limbs, and a wide, rounded crown made of clumps of leaves. Every one grows differently.
-const MAPLE_LEAVES = [
-  [96, 146, 72],
-  [122, 164, 80],
-  [150, 172, 78],
-  [196, 176, 72], // the first leaves turning
-];
-const MAPLE_BARK = [124, 104, 88];
-
-class Maple extends Woody {
-  constructor(x, y, tall, turn) {
-    super(x, y, tall, turn);
-    this.kind = "maple";
-    let many = floor(random(3, 6));
-    let spread = random(0.24, 0.36);
-    this.limbs = Array.from({ length: many }, (_, k) => {
-      let across = many === 1 ? 0 : lerp(-spread, spread, k / (many - 1)) + random(-0.04, 0.04);
-      return { from: random(0.3, 0.42), out: across, up: random(0.62, 0.84) - abs(across) * 0.35 };
-    });
-    let clump = (out, up, r) => ({ out, up, r, bumps: Array.from({ length: 12 }, () => random(0.8, 1.12)), tint: floor(random(MAPLE_LEAVES.length - (random() < 0.7 ? 1 : 0))) });
+// ===================================================================================================
+class Broadleaf extends Woody {
+  constructor(x, y, tall, turn, name) {
+    super(x, y, tall, turn, name);
+    let sp = this.sp;
+    this.limbs = [];
     this.clumps = [];
-    for (let limb of this.limbs) {
-      let n = floor(random(2, 4));
-      for (let k = 0; k < n; k++) this.clumps.push(clump(limb.out + random(-0.09, 0.09), limb.up + random(-0.05, 0.11), random(0.1, 0.16)));
-    }
-    this.clumps.push(clump(random(-0.05, 0.05), random(0.88, 0.96), random(0.12, 0.16)));
+    let clump = (out, up, r) => ({
+      out, up, r,
+      bumps: Array.from({ length: 12 }, (_, i) => (sp.clumps === "lobed" && i % 3 === 0 ? random(0.7, 0.82) : random(0.82, 1.12))),
+      tint: floor(random(sp.leaves.length - (sp.leaves.length > 2 && random() < 0.7 ? 1 : 0))),
+    });
+    // a branch, then the branches that split from its end, and theirs, until it's twigs and leaves
+    let grow = (o, u, angle, long, width, depth) => {
+      let end = [o + cos(angle) * long, u + sin(angle) * long];
+      let kink = random(-1, 1) * sp.gnarl;
+      let mid = [(o + end[0]) / 2 - sin(angle) * kink, (u + end[1]) / 2 + cos(angle) * kink];
+      this.limbs.push({ points: [[o, u], mid, end], width, depth });
+      if (depth >= sp.depth) {
+        this.clumps.push(clump(end[0], end[1], range(sp.clump)));
+        if (random() < 0.4) this.clumps.push(clump(mid[0] + random(-0.03, 0.03), mid[1] + random(0, 0.04), range(sp.clump) * 0.8));
+        return;
+      }
+      let many = sp.splits + (random() < 0.25 ? 1 : 0) - (depth > 0 && random() < 0.35 ? 1 : 0);
+      many = max(depth === 0 ? 2 : 1, many);
+      for (let i = 0; i < many; i++) {
+        let a = angle + (many === 1 ? random(-0.35, 0.35) : sp.spread * (i / (many - 1) - 0.5)) + random(-0.2, 0.2);
+        a = constrain(lerp(a, HALF_PI, sp.up), 0.08, PI - 0.08);
+        grow(end[0], end[1], a, long * sp.ratio * random(0.82, 1.1), width * 0.64, depth + 1);
+      }
+    };
+    grow(0, 0, HALF_PI + random(-0.07, 0.07), sp.trunk * random(0.9, 1.1), sp.width, 0);
+    // fit it to its height
+    let top = max(...this.clumps.map((c) => c.up + c.r * 0.8));
+    let k = 0.98 / top;
+    for (let limb of this.limbs) limb.points = limb.points.map(([o, u]) => [o * k, u * k]);
+    for (let c of this.clumps) Object.assign(c, { out: c.out * k, up: c.up * k, r: c.r * k });
+    this.trunkW = sp.width * k;
     this.clumps.sort((a, b) => b.up - a.up); // the top first, so the lower clumps are in front
   }
 
   contains(px, py) {
-    if (abs(px - this.x) < this.tall * 0.06 && py < this.y && py > this.y - this.tall * 0.4) return true;
+    let up = (this.y - py) / this.tall;
+    if (abs(px - this.x) < this.trunkW * this.tall && up > 0 && up < 0.45) return true;
     return this.clumps.some((c) => {
       let [cx, cy] = this.at(c.out, c.up, true);
       return dist(px, py, cx, cy) < c.r * this.tall * 1.05;
     });
-  }
-
-  trunk(still = false) {
-    return [[-0.075, 0], [-0.045, 0.04], [-0.034, 0.2], [-0.03, 0.38], [0.03, 0.38], [0.036, 0.2], [0.048, 0.04], [0.08, 0]].map(([out, up]) => this.at(out, up, still));
   }
 
   // the outline of a clump of leaves: round, with a soft bump for every bunch
@@ -261,37 +520,77 @@ class Maple extends Woody {
 
   paint(light) {
     let seed = round(this.x);
-    this.trunkPaint = washSprite(this.trunk(true), MAPLE_BARK, { strength: light * 0.7, spread: 3, layers: 16, seed });
     this.clumpPaint = this.clumps.map((c, k) =>
-      washSprite(this.clumpOutline(c, true), MAPLE_LEAVES[c.tint], { strength: light * 0.8, spread: this.tall * 0.014, layers: 18, blooms: 1, seed: seed + k + 1 }),
+      washSprite(this.clumpOutline(c, true), this.sp.leaves[c.tint], { strength: light * 0.8, spread: this.tall * 0.014, layers: 18, blooms: 1, seed: seed + k + 1 }),
     );
+  }
+
+  // the bark, the way each one looks: a birch's dark marks, an aspen's "eyes", an arbutus peeling red
+  barkMarks(trunk, thick) {
+    let style = this.sp.barkLines;
+    let w = this.trunkW;
+    let [[o0, u0], , [o1, u1]] = trunk.points;
+    let on = (f, across) => this.at(lerp(o0, o1, f) + across * w, lerp(u0, u1, f));
+    strokeCap(ROUND);
+    if (style === "birch" || style === "aspen") {
+      stroke(...INK);
+      for (let k = 0; k < 7; k++) {
+        let f = 0.08 + k * 0.13;
+        let a = k % 2 ? -0.4 : 0.15;
+        strokeWeight(style === "birch" ? thick * 0.55 : thick * 0.7);
+        let [x1, y1] = on(f, a - 0.18);
+        let [x2, y2] = on(f, a + (style === "birch" ? 0.3 : 0.12));
+        line(x1, y1, x2, y2);
+      }
+    } else if (style === "peel") {
+      stroke(232, 160, 110);
+      strokeWeight(thick * 0.6);
+      for (let k = 0; k < 4; k++) {
+        let [x1, y1] = on(0.15 + k * 0.2, -0.3);
+        let [x2, y2] = on(0.25 + k * 0.2, 0.25);
+        line(x1, y1, x2, y2);
+      }
+    } else if (style === "patches") {
+      noStroke();
+      fill(222, 224, 214);
+      for (let k = 0; k < 4; k++) {
+        let [x, y] = on(0.15 + k * 0.22, k % 2 ? 0.2 : -0.2);
+        ellipse(x, y, w * this.tall * 0.7, w * this.tall * 0.35);
+      }
+    } else {
+      stroke(...INK);
+      strokeWeight(thick * 0.4);
+      for (let across of [-0.25, 0.1, 0.35]) roughLine(...on(0.05, across), ...on(0.85, across * 0.8), 2, across * 77 + 3);
+    }
   }
 
   show(light) {
     let t = this.tall;
     let thick = max(2, t * 0.009);
-
-    noStroke();
-    fill(...PAPER);
-    let trunk = this.trunk();
-    landscape.shape(trunk);
-    showSprite(this.trunkPaint, this.bend(0.15), 0, "multiply");
-    for (let [a, b] of [[0, 1], [1, 2], [2, 3], [7, 6], [6, 5], [5, 4]]) penLine(...trunk[a], ...trunk[b], thick, 3, a);
-    stroke(...INK);
-    strokeWeight(thick * 0.4);
-    for (let out of [-0.02, 0.0, 0.02]) roughLine(...this.at(out * 1.4, 0.02), ...this.at(out, 0.34), 2, out * 77 + 3);
-
-    // the great limbs, under the leaves
-    // each limb leaves the trunk steeply, bends outward at an elbow, and forks into two
-    for (let [k, limb] of this.limbs.entries()) {
-      let foot = this.at(limb.out * 0.08, limb.from);
-      let elbow = this.at(limb.out * 0.5, lerp(limb.from, limb.up, 0.62));
-      let end = this.at(limb.out, limb.up);
-      let fork = this.at(limb.out * 1.25 + (k % 2 ? 0.03 : -0.03), limb.up + 0.08);
-      penLine(...foot, ...elbow, thick * 1.15, 3, k + 11);
-      penLine(...elbow, ...end, thick * 0.8, 3, k + 31);
-      penLine(...elbow, ...fork, thick * 0.55, 3, k + 21);
+    let paths = this.limbs.map((limb) => ({ ...limb, at: limb.points.map(([o, u]) => this.at(o, u)) }));
+    strokeCap(ROUND);
+    strokeJoin(ROUND);
+    noFill();
+    // each limb in ink, a little wider, then in its bark colour inside, so the ink shows as its edges
+    for (let pass of [0, 1]) {
+      for (let { at, width } of paths) {
+        let w = width * t;
+        if (pass === 1 && w < 3) continue; // twigs are just ink
+        if (pass === 0) stroke(...INK);
+        else stroke(...this.sp.bark);
+        strokeWeight(pass === 0 ? max(1.4, w + 2.5) : w - 0.5);
+        beginShape();
+        for (let p of at) vertex(...p);
+        endShape();
+      }
     }
+    // the roots spreading at the foot
+    stroke(...INK);
+    strokeWeight(thick * 0.8);
+    let w = this.trunkW;
+    line(...this.at(-w * 0.5, 0.05), ...this.at(-w * 1.3, 0));
+    line(...this.at(w * 0.5, 0.05), ...this.at(w * 1.3, 0));
+    this.barkMarks(this.limbs[0], thick);
 
     // the clumps of leaves, each moving a little on its own
     for (let [k, c] of this.clumps.entries()) {
@@ -308,19 +607,22 @@ class Maple extends Woody {
       beginShape();
       for (let i = 0; i < outline.length * 0.88; i++) vertex(...outline[i]);
       endShape();
-      // a few leaves inside: small open v's
+      // a few leaves inside: a maple's open v's, small leaves for an alder or a birch, an oak's lobes
       strokeWeight(thick * 0.4);
       let [cx, cy] = this.at(c.out, c.up);
+      let r = c.r * t;
       for (let n = 0; n < 3; n++) {
-        let lx = cx + flutter + (n - 1) * c.r * t * 0.45;
-        let ly = cy + ((n % 2) - 0.3) * c.r * t * 0.35;
-        line(lx - 4, ly - 3, lx, ly + 1);
-        line(lx, ly + 1, lx + 4, ly - 3);
+        let lx = cx + flutter + (n - 1) * r * 0.45;
+        let ly = cy + ((n % 2) - 0.3) * r * 0.35;
+        if (this.sp.clumps === "dots") {
+          line(lx - 2, ly, lx + 2, ly + 2);
+        } else if (this.sp.clumps === "lobed") {
+          arc(lx, ly, 7, 6, 0, PI);
+        } else {
+          line(lx - 4, ly - 3, lx, ly + 1);
+          line(lx, ly + 1, lx + 4, ly - 3);
+        }
       }
     }
   }
-}
-
-function lerp3(a, b, t) {
-  return a.map((part, i) => lerp(part, b[i], t));
 }

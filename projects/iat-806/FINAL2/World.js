@@ -21,9 +21,11 @@ const WORLD_SEED = Math.floor(Math.random() * 1e9);
 
 // x runs across the view: 0 and 1 are its edges when you look straight ahead. The world goes much further
 // both ways, so there's always something there when you turn.
-const X_FROM = -1.6;
-const X_TO = 2.6;
+// (It reaches two whole turns each way: see YAW_MAX in sketch.js.)
+const X_FROM = -3.4;
+const X_TO = 4.4;
 const X_STEP = 0.02;
+const X_MORE = (X_TO - X_FROM) / 4.2; // how much more world there is than there used to be: as many peaks per view
 
 
 const ease01 = (t) => {
@@ -48,14 +50,14 @@ function noiseLine(rnd, cells = 80) {
 //   hero: an x where the main peak stands. spire: an x for a bare rock spire.
 function makeRange(rnd, { tall, peaks, wide, rough, hero, spire, twin = false, hills = 0.3 }) {
   let list = [];
-  for (let k = 0; k < peaks; k++) {
+  for (let k = 0; k < Math.round(peaks * X_MORE); k++) {
     list.push({ x: X_FROM + 0.2 + rnd() * (X_TO - X_FROM - 0.4), h: tall * (0.4 + rnd() * 0.5), w: wide[0] + rnd() * (wide[1] - wide[0]), sharp: 1 + rnd() * 0.5 });
   }
   if (hero !== undefined) list.push({ x: hero, h: tall * (1 + rnd() * 0.12), w: (wide[0] + wide[1]) / 2, sharp: 1.1 });
   if (hero !== undefined && twin) list.push({ x: hero + 0.1 + rnd() * 0.05, h: tall * (0.95 + rnd() * 0.12), w: (wide[0] + wide[1]) / 2, sharp: 1.1 });
   if (spire !== undefined) list.push({ x: spire, h: tall * 1.12, w: 0.03, sharp: 1.3 });
-  let low = noiseLine(rnd, 30);
-  let crag = noiseLine(rnd, 260);
+  let low = noiseLine(rnd, Math.round(30 * X_MORE));
+  let crag = noiseLine(rnd, Math.round(260 * X_MORE));
   let points = [];
   for (let x = X_FROM; x <= X_TO + 1e-9; x += X_STEP) {
     let top = 0;
@@ -143,7 +145,7 @@ function makeWorld(style, who) {
   }
 
   // --- the segment map, from the ranges -------------------------------------
-  let forest = noiseLine(rnd, 60);
+  let forest = noiseLine(rnd, Math.round(60 * X_MORE));
   let cols = [];
   for (let x = X_FROM; x <= X_TO + 1e-9; x += 0.1) cols.push(x);
   let label = (points, x, snowLine) => {
@@ -166,8 +168,8 @@ function makeWorld(style, who) {
   // clouds: two where you'll see them straight away (they hold the research, Woods.js), and more round
   // about and up above, for when you look around and up
   let clouds = [makeCloud(rnd, pick(0.22, 0.38), pick(0.04, 0.1)), makeCloud(rnd, pick(0.68, 0.84), pick(0.08, 0.14))];
-  let more = 5 + Math.floor(rnd() * 5);
-  for (let k = 0; k < more; k++) clouds.push(makeCloud(rnd, pick(-1.1, 2.1), pick(-0.62, 0.12)));
+  let more = Math.round((5 + Math.floor(rnd() * 5)) * X_MORE);
+  for (let k = 0; k < more; k++) clouds.push(makeCloud(rnd, pick(X_FROM + 0.6, X_TO - 0.6), pick(-0.62, 0.12)));
 
   return {
     name: style.name,
@@ -182,6 +184,6 @@ function makeWorld(style, who) {
     map,
     forest: (x) => forest(x) > 0.42,
     clouds,
-    maples: style.maples,
+    forest: style.forest, // which trees grow here (Tree.js)
   };
 }

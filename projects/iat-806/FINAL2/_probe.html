@@ -29,6 +29,7 @@
     <script src="Research.js"></script>
     <script src="Woods.js"></script>
     <script src="Diary.js"></script>
+    <script src="Journal.js"></script>
     <script src="diaries-data.js"></script>
     <script src="Readings.js"></script>
     <script src="Music.js" defer></script>
@@ -110,7 +111,7 @@
       <h1 id="page-title" class="visually-hidden">The Bench and the Butterflies</h1>
 
       <div class="full-bleed picture">
-        <div id="sketch-holder" tabindex="0" aria-label="The view from the bench. Drag it, or use the arrow keys, to look left, right and up. Home looks back at the bench."></div>
+        <div id="sketch-holder" tabindex="0" aria-label="The view from the bench. Drag it, or use the arrow keys or W, A, S and D, to look left, right and up. Home looks back at the bench."></div>
         <!-- looking around, from the edges of the view (sketch.js, look()) -->
         <button type="button" class="look" id="look-left" aria-label="Look left">◀</button>
         <button type="button" class="look" id="look-right" aria-label="Look right">▶</button>
@@ -205,6 +206,32 @@
                 <span id="diary-where" class="small"></span>
                 <button type="button" id="diary-next">Later &rarr;</button>
               </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- the journal hidden under the purple rose, far to the left (Journal.js): a note first -->
+        <article id="journal" aria-label="A journal hidden under a purple rose" hidden>
+          <button type="button" id="journal-close" aria-label="Close the journal">×</button>
+          <div id="journal-gate">
+            <p>Under the rose, someone hid a journal.</p>
+            <p class="small">
+              It's heavy. The person who wrote it is in pain, and writes about not wanting to live. There's nothing
+              about how. If you're not up for it right now, that's okay: it will still be here.
+            </p>
+            <p class="help small">If any of it feels close, in Canada you can call or text <strong>9-8-8</strong>, any time.</p>
+            <div class="row">
+              <button type="button" id="journal-read">Read it</button>
+              <button type="button" id="journal-not">Not now</button>
+            </div>
+          </div>
+          <div id="journal-pages" hidden>
+            <p id="journal-day" class="small"></p>
+            <div id="journal-text"></div>
+            <div class="row">
+              <button type="button" id="journal-back">&larr; Earlier</button>
+              <span id="journal-where" class="small"></span>
+              <button type="button" id="journal-next">Later &rarr;</button>
             </div>
           </div>
         </article>

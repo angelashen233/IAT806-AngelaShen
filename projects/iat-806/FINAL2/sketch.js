@@ -25,6 +25,9 @@ let calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 let cam = { yaw: 0, pitch: 0, toYaw: 0, toPitch: 0 };
 let press = null; // where a press on the view started, to tell a click from a drag
 
+// how many whole turns you can look round each way (the world is grown that wide: World.js)
+const YAW_MAX = 2;
+
 // how far a whole turn, or a whole look up, moves the near things
 function panX() {
   return max(width * 0.6, 320);
@@ -50,7 +53,7 @@ function fromScreen(x, y) {
 
 // look somewhere: by how much, or straight back to the bench
 function look(yaw, pitch, absolute = false) {
-  cam.toYaw = constrain(absolute ? yaw : cam.toYaw + yaw, -1, 1);
+  cam.toYaw = constrain(absolute ? yaw : cam.toYaw + yaw, -YAW_MAX, YAW_MAX);
   cam.toPitch = constrain(absolute ? pitch : cam.toPitch + pitch, 0, 1);
   // cards opened on the view would be left behind
   if (!el("reading").classList.contains("in-list")) openButterfly(null);
@@ -71,8 +74,8 @@ function moveCamera() {
   let right = panel.left > view.left && panel.top < view.bottom ? panel.left - view.left : width;
   let away = bx < 30 || bx > right - 30 || by < 0 || by > height - 10;
   if (el("look-back").hidden === away) el("look-back").hidden = !away;
-  el("look-left").disabled = cam.toYaw <= -1;
-  el("look-right").disabled = cam.toYaw >= 1;
+  el("look-left").disabled = cam.toYaw <= -YAW_MAX;
+  el("look-right").disabled = cam.toYaw >= YAW_MAX;
 }
 
 // --- breathing ---------------------------------------------------------
@@ -241,7 +244,7 @@ function mouseDragged() {
   if (!press.dragged) look(0, 0); // closes the cards
   press.dragged = true;
   // the world follows the hand: drag it right to look left, down to look up
-  cam.toYaw = constrain(press.yaw - dx / panX(), -1, 1);
+  cam.toYaw = constrain(press.yaw - dx / panX(), -YAW_MAX, YAW_MAX);
   cam.toPitch = constrain(press.pitch + dy / panY(), 0, 1);
   return false;
 }

@@ -12,12 +12,13 @@
 //   strata: rock bands across the mountains, the way they lie in the Rockies
 //   twin:   two main peaks side by side
 //   lake:   the colour of the water. Glacial lakes are turquoise from the fine rock the ice grinds.
-//   maples: how many of the trees close by are bigleaf maples, not western red cedars (0 to 1)
+//   forest: which trees grow close by (FORESTS in Tree.js): the wet coast, the drier south coast with its
+//           arbutus and Garry oaks, the Rockies' spruce and fir, or the Interior's pines and aspens
 const SCENES = [
-  { name: "A glacial lake in the Coast Mountains", tall: [0.28, 0.36], peaks: [6, 9], wide: [0.05, 0.11], rough: 0.9, hills: 0.25, snow: [0.55, 0.68], spire: true, lake: [72, 186, 190], maples: 0.35 },
-  { name: "A long lake below the Rockies", tall: [0.34, 0.46], peaks: [5, 7], wide: [0.1, 0.18], rough: 0.6, hills: 0.3, snow: [0.5, 0.62], strata: true, lake: [70, 150, 190], maples: 0.2 },
-  { name: "A big lake below twin peaks", tall: [0.32, 0.4], peaks: [3, 5], wide: [0.06, 0.1], rough: 0.5, hills: 0.35, snow: [0.7, 0.8], twin: true, lake: [86, 160, 200], maples: 0.5 },
-  { name: "A wide lake among the Interior ranges", tall: [0.16, 0.22], peaks: [8, 12], wide: [0.12, 0.22], rough: 0.4, hills: 0.5, snow: [0.82, 0.92], lake: [96, 176, 210], maples: 0.7 },
+  { name: "A glacial lake in the Coast Mountains", tall: [0.28, 0.36], peaks: [6, 9], wide: [0.05, 0.11], rough: 0.9, hills: 0.25, snow: [0.55, 0.68], spire: true, lake: [72, 186, 190], forest: "coast" },
+  { name: "A long lake below the Rockies", tall: [0.34, 0.46], peaks: [5, 7], wide: [0.1, 0.18], rough: 0.6, hills: 0.3, snow: [0.5, 0.62], strata: true, lake: [70, 150, 190], forest: "rockies" },
+  { name: "A big lake below twin peaks", tall: [0.32, 0.4], peaks: [3, 5], wide: [0.06, 0.1], rough: 0.5, hills: 0.35, snow: [0.7, 0.8], twin: true, lake: [86, 160, 200], forest: "dry coast" },
+  { name: "A wide lake among the Interior ranges", tall: [0.16, 0.22], peaks: [8, 12], wide: [0.12, 0.22], rough: 0.4, hills: 0.5, snow: [0.82, 0.92], lake: [96, 176, 210], forest: "interior" },
 ];
 
 function between([x1, y1], [x2, y2], t) {

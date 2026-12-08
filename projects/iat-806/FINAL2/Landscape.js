@@ -1,6 +1,6 @@
 // The view, drawn like my sketch: a few marker lines on paper, with watercolour under them (Watercolor.js).
-// It's British Columbia (Scenes.js): mountains in layers, a big lake, western red cedars and bigleaf
-// maples (Tree.js). The world itself is grown new every visit from a segment map (World.js).
+// It's British Columbia (Scenes.js): mountains in layers, a big lake, and the province's trees, grown
+// procedurally (Tree.js). The world itself is grown new every visit from a segment map (World.js).
 //
 // It's drawn in depth layers, so you can look around (sketch.js, the camera):
 //   back:   the sky, the sun, three ranges of mountains, the lake and the forest on its far shore
@@ -119,7 +119,7 @@ class Landscape {
 
   // the extra paper round the picture, for looking around
   padX() {
-    return panX() + 60;
+    return panX() * YAW_MAX + 60;
   }
   padY() {
     return panY() + 60;
@@ -335,19 +335,24 @@ class Landscape {
       this.tufts.push({ x, y, blades: [-5, -1, 3, 7].map((lean) => [lean, random(9, 17)]) });
     }
 
-    // the trees close by: cedars and bigleaf maples, different every time, and more of them round about
-    // for when you turn
+    // the trees close by: the trees of this kind of place (Tree.js), different every time, and more of
+    // them round about, all the way out, for when you turn
     let tall = min(height * 0.78, 230 + width * 0.14);
     let side = width < 600 ? 18 : max(tall * 0.22, this.left() * 0.62 + 40);
     let spots = [{ x: side, y: height * 0.86, size: random(0.92, 1.06), turn: 1 }, { x: width - side, y: height * 0.87, size: random(0.8, 0.95), turn: -1 }];
     if (random() < 0.75) spots.push({ x: side + tall * random(0.18, 0.26), y: height * 0.8, size: random(0.52, 0.66), turn: 1 });
     if (random() < 0.45) spots.push({ x: width - side - tall * random(0.2, 0.28), y: height * 0.81, size: random(0.5, 0.62), turn: -1 });
-    for (let k = 0; k < 2; k++) {
-      spots.push({ x: -panX() * random(0.3 + k * 0.4, 0.5 + k * 0.4), y: height * random(0.8, 0.9), size: random(0.6, 1.05), turn: random() < 0.5 ? 1 : -1 });
-      spots.push({ x: width + panX() * random(0.3 + k * 0.4, 0.5 + k * 0.4), y: height * random(0.8, 0.9), size: random(0.6, 1.05), turn: random() < 0.5 ? 1 : -1 });
+    let around = round(YAW_MAX * 2.5); // a few for each turn, each way
+    for (let k = 0; k < around; k++) {
+      let out = (k + random(0.3, 0.9)) / around * YAW_MAX * panX();
+      spots.push({ x: -out, y: height * random(0.8, 0.9), size: random(0.6, 1.05), turn: random() < 0.5 ? 1 : -1 });
+      out = (k + random(0.3, 0.9)) / around * YAW_MAX * panX();
+      spots.push({ x: width + out, y: height * random(0.8, 0.9), size: random(0.6, 1.05), turn: random() < 0.5 ? 1 : -1 });
     }
     spots.sort((a, b) => a.y - b.y); // the ones further back first
-    this.trees = spots.map(({ x, y, size, turn }) => (random() < w.maples ? new Maple(x, y, tall * size * 0.9, turn) : new Tree(x, y, tall * size, turn)));
+    // how wet the ground is along the meadow: a layer of noise that picks which trees grow where
+    let soak = random(1000);
+    this.trees = spots.map(({ x, y, size, turn }) => makeTree(x, y, tall * size, turn, w.forest, noise(soak + x * 0.0016)));
     for (let tree of this.trees) tree.paint(this.light);
   }
 

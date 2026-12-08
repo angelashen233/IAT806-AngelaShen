@@ -95,6 +95,7 @@ function treeAt(px, py) {
 function shakeTree(tree) {
   tree.shake();
   window.Music?.cue("rustle");
+  skyNote(tree.title() + ", a tree of British Columbia."); // which tree it is (Tree.js)
   shakes += 1;
   // the first shake always wakes a squirrel, then about every other one
   if (!squirrel && !(cone && !cone.landed) && (shakes === 1 || random() < 0.55)) {
