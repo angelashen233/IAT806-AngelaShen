@@ -320,6 +320,60 @@ main button:disabled {
   border: 0;
 }
 
+/* after a reply: draw your butterfly (Upload.js) */
+.draw-offer .qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin: 6px 0 2px;
+  font-size: 0.8rem;
+  color: #5c5c62;
+}
+
+.draw-offer .qr img {
+  width: 132px;
+  height: 132px;
+  image-rendering: pixelated;
+  background: #fff;
+  border: 2px solid #101014;
+  border-radius: 8px;
+}
+
+.draw-offer .row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+main .draw-offer button,
+.draw-offer .pick {
+  position: relative;
+  padding: 3px 12px;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: #101014;
+  background: #fdfdfb;
+  border: 2px solid #101014;
+  border-radius: 255px 18px 225px 18px / 18px 225px 18px 255px;
+  cursor: pointer;
+}
+
+.draw-offer .pick input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.draw-offer .pick:focus-within {
+  outline: 3px solid var(--accent);
+}
+
 /* they're typing: three dots */
 #chat-typing p {
   display: flex;
@@ -752,18 +806,77 @@ header {
   position: absolute;
   z-index: 6;
   top: 0;
-  left: 0;
   right: 0;
+  left: auto;
   max-width: none;
   margin: 0;
-  padding: 0.7rem 1.25rem;
+  padding: 10px 16px;
   border: 0;
-  pointer-events: none; /* the view under it can still be dragged */
 }
 
-header a {
-  pointer-events: auto;
-  text-shadow: 0 0 4px #fdfdfb, 0 0 8px #fdfdfb;
+/* the one menu: a ☰ in the corner; what's put away opens under it */
+#menu {
+  padding: 0;
+  border: 0;
+}
+
+#menu summary {
+  list-style: none;
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  margin-left: auto;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  background: rgb(253 253 251 / 0.85);
+  border: 2px solid #101014;
+  border-radius: 50%;
+}
+
+#menu summary::-webkit-details-marker {
+  display: none;
+}
+
+#menu summary:focus-visible {
+  outline: 3px solid var(--accent);
+}
+
+#menu[open] summary {
+  background: #101014;
+  color: #fdfdfb;
+}
+
+.menu-panel {
+  position: absolute;
+  top: calc(100% - 4px);
+  right: 16px;
+  width: min(19rem, calc(100vw - 32px));
+  padding: 12px 14px;
+  background: #fdfdfb;
+  border: 2px solid #101014;
+  border-radius: 14px 18px 12px 16px;
+  box-shadow: 0 8px 0 -4px rgba(16, 16, 20, 0.15);
+}
+
+.menu-panel .tools {
+  margin-top: 0;
+}
+
+.menu-panel p {
+  margin: 10px 0 0;
+  font-size: 0.78rem;
+  color: #5c5c62;
+}
+
+.menu-panel nav {
+  display: flex;
+  gap: 14px;
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(16, 16, 20, 0.2);
+  font-size: 0.9rem;
 }
 
 main > .picture {
@@ -788,8 +901,8 @@ main > .picture {
   flex-direction: column;
   width: min(23rem, 30vw);
   padding: 10px 12px 8px;
-  background: rgb(253 253 251 / 0.9);
-  border: 2px solid #101014;
+  background: rgb(253 253 251 / 0.82);
+  border: 1.5px solid rgba(16, 16, 20, 0.3);
   border-radius: 14px 18px 12px 16px;
 }
 
@@ -815,16 +928,9 @@ main button#look-back {
   left: calc(50% + 2rem);
 }
 
-/* which view it is, and what just happened, written on the view */
+/* which view it is is in the menu now (#scene-name); what just happened is written on the view */
 #scene-name {
-  position: absolute;
-  z-index: 1;
-  left: 16px;
-  bottom: 10px;
-  max-width: 30%;
-  margin: 0;
   text-align: left;
-  pointer-events: none;
 }
 
 #sky-note {
@@ -868,10 +974,6 @@ body.intro #sky-note {
 
   #look-right {
     right: 10px;
-  }
-
-  #scene-name {
-    display: none;
   }
 }
 

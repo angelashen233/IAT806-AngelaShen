@@ -119,6 +119,32 @@ function paintMarks(pen, outline, marks) {
   pen.restore();
 }
 
+// a number from any text, always the same for the same text
+function hashText(text) {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+// The same kind, but never quite the same butterfly: its marks sit a little differently and are a
+// little bigger or smaller, and now and then it has a spot the others don't.
+function varyMarks(marks, rnd) {
+  let near = (v, much) => v + (rnd() - 0.5) * 2 * much;
+  let more = (v) => v * (0.8 + rnd() * 0.4);
+  let varied = marks.map(([kind, c, ...how]) => {
+    c = c === INK_RGB ? c : c.map((part) => constrain(Math.round(near(part, 14)), 0, 255));
+    if (kind === "border") return [kind, c, more(how[0])];
+    if (kind === "stripes") return [kind, c, how[0].map((t) => near(t, 0.03)), how[1], near(how[2], 0.06), more(how[3])];
+    if (kind === "spots") return [kind, c, how[0].map((t) => near(t, 0.035)), near(how[1], 0.06), more(how[2])];
+    if (kind === "band") return [kind, c, [near(how[0][0], 0.03), how[0][1]], [near(how[1][0], 0.03), how[1][1]], more(how[2])];
+    if (kind === "tip") return [kind, c, near(how[0], 0.04), more(how[1])];
+    return [kind, c, ...how];
+  });
+  let spots = varied.find(([kind]) => kind === "spots");
+  if (spots && rnd() < 0.35) varied.push(["spots", spots[1], [rnd()], 0.45 + rnd() * 0.4, spots[4] * 0.7]);
+  return varied;
+}
+
 // rounds off the corners of an outline, the way a quick pen would
 function soften(points) {
   for (let n = 0; n < 2; n++) {
@@ -136,9 +162,22 @@ class Butterfly {
     this.entry = entry;
     this.isNew = isNew;
     this.kind = KINDS[(entry.spot || 0) % KINDS.length]; // each new one is a different B.C. butterfly from the last
-    let rough = (points) => soften(points.map(([x, y], i) => [x + (noise(entry.hue, i, x) - 0.5) * 0.12, y + (noise(entry.hue, i, y + 9) - 0.5) * 0.12]));
+    // ...and no two are ever quite the same, even of the same kind: everything below comes from its own id
+    let rnd = makeRandom(hashText(String(entry.id)));
+    let wide = 0.88 + rnd() * 0.26;
+    let tall = 0.88 + rnd() * 0.26;
+    let hind = 0.85 + rnd() * 0.3; // how big the lower wings are, beside the upper ones
+    let rough = (points, k = 1) => soften(points.map(([x, y]) => [(x + (rnd() - 0.5) * 0.16) * wide * k, (y + (rnd() - 0.5) * 0.16) * tall * k]));
     this.upper = rough(SHAPES[this.kind.shape].upper);
-    this.lower = rough(SHAPES[this.kind.shape].lower);
+    this.lower = rough(SHAPES[this.kind.shape].lower, hind);
+    let tint = (c) => {
+      let light = (rnd() - 0.5) * 24;
+      return c.map((part) => constrain(Math.round(part + light + (rnd() - 0.5) * 18), 0, 255));
+    };
+    this.colours = { upper: tint(this.kind.upper), lower: tint(this.kind.lower) };
+    this.marks = { upper: varyMarks(this.kind.marksUpper, rnd), lower: varyMarks(this.kind.marksLower, rnd) };
+    this.grow = 0.9 + rnd() * 0.2;
+    this.feelers = [0.85 + rnd() * 0.3, 0.2 + rnd() * 0.12];
     this.number = Number(entry.id.split("-")[1]) || 1; // always the same for this butterfly
     this.beat = this.number % 100;
     this.angle = ((this.number % 13) - 6) * 0.06;
@@ -196,7 +235,7 @@ class Butterfly {
   }
 
   size() {
-    return this.doing === "home" ? constrain(height / 36, 12, 18) : constrain(height / 28, 16, 23);
+    return (this.doing === "home" ? constrain(height / 36, 12, 18) : constrain(height / 28, 16, 23)) * this.grow;
   }
 
   contains(px, py) {
@@ -214,8 +253,8 @@ class Butterfly {
       return sprite;
     };
     this.paint = {
-      upper: paint(this.upper, this.kind.upper, this.kind.marksUpper, this.number),
-      lower: paint(this.lower, this.kind.lower, this.kind.marksLower, this.number + 1),
+      upper: paint(this.upper, this.colours.upper, this.marks.upper, this.number),
+      lower: paint(this.lower, this.colours.lower, this.marks.lower, this.number + 1),
     };
   }
 
@@ -253,19 +292,46 @@ class Butterfly {
       fill(255, 244, 200, 90);
       circle(0, 0, s * 3.6);
     }
-    for (let side of [-1, 1]) {
-      push();
-      scale(side * max(open, 0.12), 1);
-      this.wing(this.lower, s, this.paint.lower);
-      this.wing(this.upper, s, this.paint.upper);
-      pop();
+    let drawing = this.drawing();
+    if (drawing) {
+      // their own drawing: the left half is the left wing and the right half the right, opening and
+      // closing about the middle
+      let big = s * 1.5;
+      let w = drawing.width;
+      let h = drawing.height;
+      for (let side of [-1, 1]) {
+        push();
+        scale(max(open, 0.12), 1);
+        drawingContext.drawImage(drawing, side < 0 ? 0 : w / 2, 0, w / 2, h, side < 0 ? -big : 0, -big, big, big * 2);
+        pop();
+      }
+    } else {
+      for (let side of [-1, 1]) {
+        push();
+        scale(side * max(open, 0.12), 1);
+        this.wing(this.lower, s, this.paint.lower);
+        this.wing(this.upper, s, this.paint.upper);
+        pop();
+      }
+      stroke(...INK_RGB);
+      strokeWeight(s * 0.17);
+      line(0, -s * 0.5, 0, s * 0.55);
+      let [long, apart] = this.feelers;
+      strokeWeight(2);
+      line(0, -s * 0.5, -s * apart, -s * (0.5 + 0.45 * long));
+      line(0, -s * 0.5, s * apart, -s * (0.5 + 0.45 * long));
     }
-    stroke(...INK_RGB);
-    strokeWeight(s * 0.17);
-    line(0, -s * 0.5, 0, s * 0.55);
-    strokeWeight(2);
-    line(0, -s * 0.5, -s * 0.26, -s * 0.95);
-    line(0, -s * 0.5, s * 0.26, -s * 0.95);
     pop();
+  }
+
+  // the picture of their own butterfly, if they drew one (Upload.js): loaded once, when it's there
+  drawing() {
+    let source = this.entry.drawing;
+    if (!source) return null;
+    if (this.picture?.src !== source) {
+      this.picture = new Image();
+      this.picture.src = source;
+    }
+    return this.picture.complete && this.picture.naturalWidth ? this.picture : null;
   }
 }

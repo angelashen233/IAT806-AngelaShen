@@ -64,8 +64,12 @@ function moveCamera() {
   cam.pitch += (cam.toPitch - cam.pitch) * ease;
   if (abs(cam.toYaw - cam.yaw) < 0.0005) cam.yaw = cam.toYaw;
   if (abs(cam.toPitch - cam.pitch) < 0.0005) cam.pitch = cam.toPitch;
-  // the way back only shows once you've looked away
-  let away = cam.toYaw !== 0 || cam.toPitch !== 0;
+  // the way back only shows once the bench is out of sight (behind the chat panel counts as out of sight)
+  let [bx, by] = toScreen(sitter.x(), sitter.y());
+  let panel = el("chat").getBoundingClientRect();
+  let view = el("sketch-holder").getBoundingClientRect();
+  let right = panel.left > view.left && panel.top < view.bottom ? panel.left - view.left : width;
+  let away = bx < 30 || bx > right - 30 || by < 0 || by > height - 10;
   if (el("look-back").hidden === away) el("look-back").hidden = !away;
   el("look-left").disabled = cam.toYaw <= -1;
   el("look-right").disabled = cam.toYaw >= 1;
@@ -418,12 +422,15 @@ function clean(id) {
 function share() {
   let inspires = clean("inspires");
   if (!inspires) return;
-  butterflies.push(new Butterfly(garden.add("", inspires, askNow()), true));
+  let entry = garden.add("", inspires, askNow());
+  butterflies.push(new Butterfly(entry, true));
   repaint();
   window.Music?.duck(false);
   window.Music?.cue("send");
   post("you", inspires);
   chat("note", "Your butterfly is on its way to them, with your sand.");
+  // then they can draw it themselves, on their phone or from a picture (Upload.js)
+  chatQueue = chatQueue.then(() => Upload.offer(entry));
   clearForm();
   updatePage();
   showChips();
@@ -449,7 +456,9 @@ function openButterfly(butterfly, inList = false) {
   }
   if (!butterfly) return;
   let kind = butterfly.name();
-  el("reading-kind").textContent = kind[0].toUpperCase() + kind.slice(1) + ", a butterfly that lives in British Columbia.";
+  el("reading-kind").textContent = butterfly.entry.drawing
+    ? "A butterfly they drew themselves."
+    : kind[0].toUpperCase() + kind.slice(1) + ", a butterfly that lives in British Columbia.";
   el("reading-asked").textContent = butterfly.entry.asked || "What inspires them";
   el("reading-leaf").hidden = butterfly.doing !== "home" || inList; // its leaf has fallen once it's on its flower
   for (let part of ["life", "inspires"]) {
@@ -576,6 +585,18 @@ function setUpPage() {
     }
   });
   showChips();
+
+  // the menu closes when you click away from it, choose something in it, or press Escape
+  let menu = el("menu");
+  document.addEventListener("click", (event) => {
+    if (menu.open && (!menu.contains(event.target) || event.target.closest(".menu-panel button:not(#sound), .menu-panel a"))) menu.open = false;
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && menu.open) {
+      menu.open = false;
+      menu.querySelector("summary").focus();
+    }
+  });
 
   // looking around: the buttons, and the arrow keys while the view is focused
   el("look-left").addEventListener("click", () => look(-0.34, 0));

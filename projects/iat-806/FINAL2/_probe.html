@@ -33,15 +33,17 @@
     <script src="Readings.js"></script>
     <script src="Music.js" defer></script>
     <script src="Speak.js" defer></script>
+    <script src="Upload.js"></script>
     <script src="Intro.js"></script>
-    <script src="sketch.js"></script><script>
-  window.__errors = []; window.__ms = [];
+    <script src="sketch.js"></script>    <script>
+  window.__errors = []; window.__ms = []; const __ce = console.error; console.error = (...a) => { window.__errors.push("console: " + a.join(" ").slice(0,200)); __ce(...a); };
   window.addEventListener("error", (e) => { window.__errors.push(e.message + " @" + (e.filename||"").split("/").pop() + ":" + e.lineno); });
   setTimeout(() => {
     const d = window.draw; window.draw = function () { const t = performance.now(); d(); __ms.push(performance.now() - t); };
     document.getElementById("intro-skip")?.click();
     const q = new URLSearchParams(location.search);
     if (q.get("yaw")) { cam.toYaw = cam.yaw = +q.get("yaw"); cam.toPitch = cam.pitch = +(q.get("pitch")||0); }
+    if (q.get("menu")) document.getElementById("menu").open = true;
     if (q.get("answers")) for (let i = 0; i < +q.get("answers"); i++) { document.getElementById("inspires").value = "My sister and the sea in the morning " + i; document.getElementById("form").requestSubmit(); }
   }, 2500);
   setTimeout(() => {
@@ -78,13 +80,30 @@
     </section>
     <button type="button" id="skip-intro" hidden>Skip</button>
 
+    <!-- everything that isn't the view or the conversation is put away in one menu -->
     <header>
-      <a class="site-name" href="../../../index.html">Angela Shen</a>
-      <nav>
-        <a href="../../../index.html">Home</a>
-        <a href="../../../about.html">About</a>
-        <a href="../../index.html">Projects</a>
-      </nav>
+      <details id="menu">
+        <summary aria-label="Menu">☰</summary>
+        <div class="menu-panel">
+          <div class="tools">
+            <button type="button" id="sound" aria-pressed="true">♪ Sound on</button>
+            <button type="button" id="breathe">Breathe with them</button>
+            <button type="button" id="know-them">Get to know them</button>
+          </div>
+          <p id="scene-name" class="small" aria-live="polite"></p>
+          <p class="small">
+            Your reply becomes a butterfly, for the next person on this computer to find. No names needed. Their lines
+            are written ahead of time: there's no AI here.
+          </p>
+          <p class="small"><a href="#below">The butterflies, their diary and the research &darr;</a></p>
+          <p class="small help">In Canada, call or text <strong>9-8-8</strong>, any time.</p>
+          <nav>
+            <a href="../../../index.html">Angela Shen</a>
+            <a href="../../../about.html">About</a>
+            <a href="../../index.html">Projects</a>
+          </nav>
+        </div>
+      </details>
     </header>
 
     <main>
@@ -114,11 +133,6 @@
           <div id="chat-log" role="log" aria-live="polite" aria-label="Your conversation with the person on the bench">
             <div id="chat-typing" class="message them" hidden aria-hidden="true"><p><i></i><i></i><i></i></p></div>
           </div>
-          <div class="tools">
-            <button type="button" id="breathe">Breathe with them</button>
-            <button type="button" id="know-them">Get to know them</button>
-            <button type="button" id="sound" aria-pressed="true">♪ Sound on</button>
-          </div>
           <p id="speak-note" class="small" aria-live="polite" hidden>
             Listening. Speak to them, then press Stop. Your words appear in the box for you to check, and only the
             words are kept, never the sound. Your browser may send the sound to its speech service to write it down.
@@ -126,16 +140,10 @@
           <p id="breathe-note" class="small" hidden>
             Six slow breaths. Go at your own pace, or only watch. If it doesn't feel good, you can stop.
           </p>
-          <p class="small">
-            Your reply becomes a butterfly, for the next person on this computer to find. No names needed. Their lines
-            are written ahead of time: there's no AI here.
-          </p>
           <p id="thanks" class="small" aria-live="polite"></p>
         </section>
         <!-- the lines of the beginning (Intro.js) -->
         <p id="intro-words" aria-live="polite"></p>
-        <!-- which view it is (Scenes.js) -->
-        <p id="scene-name" class="small" aria-live="polite"></p>
         <!-- what the person on the bench says -->
         <p id="says" aria-live="polite"></p>
 
@@ -217,6 +225,7 @@
         <button type="button" id="care-share">Share them as a butterfly</button>
       </section>
 
+      <span id="below"></span>
       <p id="count" aria-live="polite"></p>
       <details>
         <summary>Every butterfly</summary>
@@ -448,6 +457,13 @@
             (MIT). The view is grown the way it is there: a segment map first (meadow, water, forest, rock, snow), then
             the world to fit it. None of its code or models are used: they need a large graphics card, and this runs in
             the browser.
+          </li>
+          <li>
+            Drawing your own butterfly on your phone uses PeerJS
+            (<a href="https://peerjs.com">peerjs.com</a>, MIT), which sends the picture straight from the phone to this
+            page, and qrcode-generator by Kazuhiko Arase
+            (<a href="https://github.com/kazuhikoarase/qrcode-generator">github.com/kazuhikoarase/qrcode-generator</a>, MIT)
+            for the code.
           </li>
           <li>
             9-8-8: Suicide Crisis Helpline.
