@@ -185,6 +185,7 @@ function showCone(s, lit = false) {
 
 function showWoods(lit) {
   showDiaryBook(lit === "diary");
+  showJournalRose(lit === "journal");
   showSquirrel();
   if (cone) {
     push();
@@ -226,6 +227,7 @@ function setUpWoods() {
 // what a click on the view finds, from the smallest thing up: a cone, a leaf, a cloud, a tree
 function woodsAt(px, py) {
   if (diaryBookAt(px, py)) return { kind: "diary" }; // the little book by the bench (Diary.js)
+  if (journalRoseAt(px, py)) return { kind: "journal" }; // the journal under the purple rose (Journal.js)
   if (coneAt(px, py)) return { kind: "cone" };
   let leaf = leafAt(px, py);
   if (leaf) return { kind: "leaf", leaf };
@@ -240,6 +242,7 @@ function clickWoods(found) {
   document.getElementById("cone").hidden = true;
   if (!found) return;
   if (found.kind === "diary") openDiary(true);
+  if (found.kind === "journal") openJournal(true);
   if (found.kind === "cone") openCone();
   if (found.kind === "leaf") sendWordUp(found.leaf);
   if (found.kind === "cloud") openCloud(found.cloud);

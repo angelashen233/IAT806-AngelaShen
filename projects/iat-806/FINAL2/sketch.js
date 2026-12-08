@@ -610,6 +610,14 @@ function setUpPage() {
     else return;
     event.preventDefault();
   });
+  // W A S D look around from anywhere on the page, except while typing (hold a key to keep turning)
+  document.addEventListener("keydown", (event) => {
+    let wasd = { a: [-0.06, 0], d: [0.06, 0], w: [0, 0.06], s: [0, -0.06] }[event.key.toLowerCase()];
+    if (!wasd || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.target.closest("input, textarea, select, [contenteditable]") || document.body.classList.contains("intro")) return;
+    look(...wasd);
+    event.preventDefault();
+  });
 
   el("form").addEventListener("submit", (event) => {
     event.preventDefault();
@@ -628,6 +636,7 @@ function setUpPage() {
 
   showMoment(0);
   setUpDiary();
+  setUpJournal(); // the journal under the purple rose (Journal.js)
   Readings.setUp(); // real diaries, and what visitors disagree with (Readings.js)
   el("practice-next").addEventListener("click", () => {
     showMoment(moment === moments.length ? 0 : moment + 1);
