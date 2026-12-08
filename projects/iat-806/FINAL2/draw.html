@@ -104,7 +104,10 @@
   </head>
   <body>
     <h1>Draw your butterfly</h1>
-    <p>Draw one wing and the other draws itself. Or start from a photo of a butterfly you drew on paper.</p>
+    <p>
+      Draw one wing and the other draws itself. Or take a photo of a drawing, or of your words in your own
+      handwriting, and send that.
+    </p>
 
     <canvas id="pad" width="480" height="480" aria-label="Where you draw. The line down the middle is the butterfly's body."></canvas>
 
@@ -116,7 +119,7 @@
       <button type="button" id="clear">Clear</button>
       <label class="button">Use a photo<input type="file" id="photo" accept="image/*" /></label>
     </div>
-    <button type="button" id="send">Send it to the bench</button>
+    <button type="button" id="send">Send it to the meadow</button>
     <p id="status" role="status" aria-live="polite"></p>
     <p class="small">Only the picture is sent, to the page that showed you the code. Nothing is kept on this phone.</p>
 
@@ -136,7 +139,7 @@
       const to = params.get("to");
       const entry = params.get("entry");
       if (!to || !entry) {
-        status.textContent = "This page needs the code from the bench. Scan it again from the chat.";
+        status.textContent = "This page needs the code the butterfly brought. Scan it again.";
         document.getElementById("send").disabled = true;
       }
 
@@ -178,7 +181,7 @@
         pen.fillStyle = "#fff";
         pen.fillRect(0, 0, SIZE, SIZE);
         if (photo) {
-          let k = Math.max(SIZE / photo.width, SIZE / photo.height);
+          let k = Math.min(SIZE / photo.width, SIZE / photo.height); // all of it, so no words are cut off
           pen.drawImage(photo, (SIZE - photo.width * k) / 2, (SIZE - photo.height * k) / 2, photo.width * k, photo.height * k);
         }
         if (guide) {
@@ -259,10 +262,10 @@
           send.disabled = false;
           peer.destroy();
         };
-        let timer = setTimeout(() => fail("The bench didn't answer. Is its page still open? Try again."), 20000);
+        let timer = setTimeout(() => fail("The meadow didn't answer. Is its page still open? Try again."), 20000);
         peer.on("error", () => {
           clearTimeout(timer);
-          fail("Couldn't reach the bench. Is its page still open? Try again.");
+          fail("Couldn't reach the meadow. Is its page still open? Try again.");
         });
         peer.on("open", () => {
           let conn = peer.connect(to, { reliable: true });

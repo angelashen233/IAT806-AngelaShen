@@ -1,49 +1,51 @@
-// The person on the bench. They start lying down to rest: an empty outline, with the view showing through.
-// Each answer pours in a layer of sand, in the colour of its butterfly, and gives them energy.
-// They prop themselves up, sit, and sit tall. When they're full they stand up, wave, and walk off into the day.
-// Then there's room for the next person.
+// The person lying in the grass. They start on their back, resting: an empty outline, with the view showing
+// through. Each answer pours in a layer of sand, in the colour of its butterfly, and gives them energy.
+// They prop themselves up on an elbow, sit up cross-legged, and sit tall. When they're full they stand up,
+// wave, and walk off into the day. Then there's room in the grass for the next person.
 //
 // The line is inspired by Keith Haring: one bold outline, no face, and short lines for movement.
 // The figure is my own.
 
-// A pose says where each joint is. (0, 0) is the middle of the seat.
+// A pose says where each joint is. (0, 0) is the middle of where they lie; the ground is at y = 58.
 // left and right are [elbow, hand], leftLeg and rightLeg are [knee, foot, toe].
+const GROUND = 58;
 const POSES = {
-  // on their back, one knee up and their hands on their belly
+  // on their back in the grass, one knee up and their hands on their belly
   lie: {
-    head: [-118, -44], chest: [-50, -32], hip: [8, -32],
-    left: [[-30, -24], [-4, -30]], right: [[-26, -58], [0, -46]],
-    leftLeg: [[56, -96], [90, -20], [106, -19]], rightLeg: [[62, -19], [128, -19], [134, -38]],
+    head: [-118, 20], chest: [-50, 32], hip: [8, 32],
+    left: [[-30, 40], [-4, 34]], right: [[-26, 6], [0, 18]],
+    leftLeg: [[56, -32], [90, 44], [106, 45]], rightLeg: [[62, 45], [128, 45], [134, 26]],
   },
+  // up on one elbow
   prop: {
-    head: [-92, -112], chest: [-62, -66], hip: [-10, -33],
-    left: [[-96, -44], [-112, -18]], right: [[-30, -78], [6, -78]],
-    leftLeg: [[34, -82], [64, -20], [78, -19]], rightLeg: [[46, -20], [104, -20], [108, -35]],
+    head: [-92, -48], chest: [-62, -2], hip: [-10, 31],
+    left: [[-96, 20], [-112, 46]], right: [[-30, -14], [6, -14]],
+    leftLeg: [[34, -18], [64, 44], [78, 45]], rightLeg: [[46, 44], [104, 44], [108, 29]],
   },
+  // sitting up cross-legged, facing us, still bent over a little
   slump: {
-    head: [-25, -117], chest: [-21, -72], hip: [-20, -26],
-    left: [[-53, -46], [-53, -8]], right: [[13, -46], [13, -8]],
-    leftLeg: [[-40, -4], [-40, 48], [-47, 51]], rightLeg: [[0, -4], [0, 48], [7, 51]],
+    head: [-4, -64], chest: [-2, -16], hip: [0, 30],
+    left: [[-30, 8], [-38, 36]], right: [[30, 8], [38, 36]],
+    leftLeg: [[-48, 40], [8, 46], [18, 44]], rightLeg: [[48, 40], [-8, 46], [-18, 44]],
   },
-  // like my sketch: facing us, arms straight down, hands on the bench
+  // like my sketch: facing us, sitting tall, hands on their knees
   sit: {
-    head: [-20, -138], chest: [-20, -86], hip: [-20, -26],
-    left: [[-54, -54], [-54, -8]], right: [[14, -54], [14, -8]],
-    leftLeg: [[-40, -4], [-40, 48], [-47, 51]], rightLeg: [[0, -4], [0, 48], [7, 51]],
+    head: [0, -84], chest: [0, -30], hip: [0, 30],
+    left: [[-34, -4], [-44, 32]], right: [[34, -4], [44, 32]],
+    leftLeg: [[-48, 40], [8, 46], [18, 44]], rightLeg: [[48, 40], [-8, 46], [-18, 44]],
   },
   stand: {
-    head: [-20, -184], chest: [-20, -132], hip: [-20, -66],
-    left: [[-56, -100], [-58, -56]], right: [[34, -150], [50, -196]],
-    leftLeg: [[-38, -8], [-40, 48], [-48, 51]], rightLeg: [[-2, -8], [0, 48], [8, 51]],
+    head: [0, -184], chest: [0, -132], hip: [0, -66],
+    left: [[-36, -100], [-38, -56]], right: [[54, -150], [70, -196]],
+    leftLeg: [[-18, -8], [-20, 48], [-28, 51]], rightLeg: [[18, -8], [20, 48], [28, 51]],
   },
 };
 
-// The upright poses were drawn 20 to the left of the middle of the bench, so this moves them over.
+// moves a pose over (the walk was drawn 20 to the left of the middle)
 function toMiddle(pose) {
   let move = (part) => (typeof part[0] === "number" ? [part[0] + 20, part[1]] : part.map(move));
   return Object.fromEntries(Object.entries(pose).map(([joint, part]) => [joint, move(part)]));
 }
-for (let name of ["slump", "sit", "stand"]) POSES[name] = toMiddle(POSES[name]);
 
 // Which pose goes with how much energy. In between, they move from one to the next.
 const ENERGY = [
@@ -85,23 +87,23 @@ class Sitter {
   x() {
     return width * 0.5;
   }
-  // where the seat is, in the meadow
+  // where they lie, in the meadow (the ground is GROUND below this)
   y() {
-    return height * 0.8;
+    return height * 0.7; // high enough that the place you write, in the grass below them, doesn't cover them
   }
   size() {
     return min(constrain(height / 620, 0.75, 1.25), width / 350);
   }
 
-  // where a butterfly lands: on them, or on the bench if they've gone
+  // where a butterfly lands: on them, or in the flattened grass where they lay if they've gone
   shoulder() {
-    let [x, y] = this.doing === "resting" ? [this.pose.chest[0] - 12, this.pose.chest[1] - 33] : [60, -80];
+    let [x, y] = this.doing === "resting" ? [this.pose.chest[0] - 12, this.pose.chest[1] - 33] : [10, 30];
     return { x: this.x() + x * this.size(), y: this.y() + y * this.size() };
   }
 
-  // where their words go: just above their head, or above the bench if they've gone
+  // where their words go: just above their head, or above the grass where they lay if they've gone
   wordsAt() {
-    let [x, y] = this.doing === "gone" ? [0, -30] : [this.walked(), this.pose.head[1]];
+    let [x, y] = this.doing === "gone" ? [0, 20] : [this.walked(), this.pose.head[1]];
     return { x: this.x() + x * this.size(), y: this.y() + (y - 76) * this.size() };
   }
 
@@ -265,7 +267,7 @@ class Sitter {
   // when they're sitting, a line shows where each arm is, the way it does in my sketch
   drawArms(g) {
     let p = this.pose;
-    let upright = this.doing === "resting" && p.chest[1] < -60 ? constrain(1 - abs(p.hip[0] - p.chest[0]) / 14, 0, 1) : 0;
+    let upright = this.doing === "resting" && p.hip[1] - p.chest[1] > 50 ? constrain(1 - abs(p.hip[0] - p.chest[0]) / 14, 0, 1) : 0;
     if (upright === 0) return;
     g.stroke(0);
     g.strokeWeight(5 * upright);
@@ -326,10 +328,8 @@ class Sitter {
     strokeJoin(ROUND);
     strokeCap(ROUND);
 
-    // the bench is one line, with two legs
-    penLine(-170, -1, 166, 2, 9, 5);
-    penLine(-164, 3, 150, 0, 3, 7, 9);
-    for (let x of [-126, 126]) penLine(x, 0, x * 1.04, 58, 6, 6);
+    // the grass they lie in: a few taller blades round them, bent where they lay
+    this.showGrassBed();
 
     if (this.doing !== "gone") {
       this.makeOutline();
@@ -341,6 +341,20 @@ class Sitter {
       image(this.outline, -this.w / 2, -this.down);
     }
     pop();
+  }
+
+  // a patch of meadow under them: a soft line of ground, and blades of grass that lean in the wind
+  showGrassBed() {
+    stroke(...INK_RGB);
+    noFill();
+    penLine(-176, GROUND, 180, GROUND - 2, 2.5, 4, 3);
+    let lean = calm ? 0 : sin(frameCount * 0.025) * wind(this.x()) * 4;
+    for (let i = 0; i < 34; i++) {
+      let x = -170 + i * 10.4 + sin(i * 7.3) * 4;
+      let tall = 12 + abs(sin(i * 3.1)) * 16;
+      let flat = this.doing === "gone" ? 1 : abs(x) < 120 ? 0.45 : 1; // pressed down where they lie
+      penLine(x, GROUND, x + (sin(i * 5.7) * 5 + lean) * flat, GROUND - tall * flat, 1.6, 2, i);
+    }
   }
 
   // short lines round the head: more of them as they get their energy back

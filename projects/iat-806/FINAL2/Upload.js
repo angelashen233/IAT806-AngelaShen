@@ -1,7 +1,8 @@
-// After someone replies, they can draw the butterfly themselves: a QR code in the chat opens a drawing
-// page on their phone (draw.html), and what they draw flies here, straight from the phone to this page
-// (WebRTC, through PeerJS: its free server only introduces the two, the picture doesn't go through it).
-// Or they can choose a picture on this computer. The drawing is kept with their words (Garden.js).
+// After someone replies, a butterfly flies over the view carrying a card with a QR code. It opens a page
+// on their phone (draw.html) where they can draw, or take a photo of a drawing or of their handwriting,
+// and the picture flies here, straight from the phone to this page (WebRTC, through PeerJS: its free
+// server only introduces the two, the picture doesn't go through it). Or they can choose a photo on this
+// computer. The picture is kept with their words (Garden.js), and shown when their butterfly is read.
 //
 // The QR code only works when this page is on the web (for example GitHub Pages), so the phone can open
 // it too. Opened from a file or from localhost, only "choose a picture" is offered.
@@ -86,22 +87,47 @@ const Upload = (() => {
     return true;
   }
 
-  // the offer in the chat, under what they wrote
+  // A butterfly in the colours of theirs, its wings beating, with two threads down to the card it carries.
+  function carrierWings(entry) {
+    let mine = butterflies.find((b) => b.entry === entry);
+    let [upper, lower] = mine ? [mine.colours.upper, mine.colours.lower] : [[244, 198, 74], [242, 150, 90]];
+    let rgb = (c) => `rgb(${c.join(",")})`;
+    let wing = (side) =>
+      `<g class="wing ${side < 0 ? "left" : "right"}">` +
+      `<path d="M0,-2 C${side * 14},-34 ${side * 50},-36 ${side * 46},-8 C${side * 44},4 ${side * 20},6 0,2 Z" fill="${rgb(upper)}"/>` +
+      `<path d="M0,2 C${side * 22},6 ${side * 38},18 ${side * 30},32 C${side * 22},40 ${side * 6},24 0,6 Z" fill="${rgb(lower)}"/>` +
+      `</g>`;
+    return (
+      `<svg class="carrier-wings" viewBox="-56 -46 112 120" aria-hidden="true">` +
+      `<g stroke="#101014" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">` +
+      wing(-1) + wing(1) +
+      `<path d="M0,-12 L0,22" stroke-width="5"/><path d="M-1,-12 C-6,-24 -10,-30 -14,-34 M1,-12 C6,-24 10,-30 14,-34" fill="none"/>` +
+      `<path d="M-2,20 L-26,72 M2,20 L26,72" stroke-width="1.2" stroke-dasharray="2 3" fill="none"/>` +
+      `</g></svg>`
+    );
+  }
+
+  // The offer, after they write: one of the butterflies flies over the view carrying a card with the QR code.
   async function offer(entry) {
-    let log = el("chat-log");
     let message = document.createElement("div");
-    message.className = "message note draw-offer";
+    message.className = "carrier";
+    message.setAttribute("role", "dialog");
+    message.setAttribute("aria-label", "A butterfly brought you a card");
+    message.innerHTML = carrierWings(entry);
+    let card = document.createElement("div");
+    card.className = "carrier-card";
+    message.append(card);
     let words = document.createElement("p");
     words.textContent = online
-      ? "Want to draw your butterfly? Scan this with your phone, draw it there or take a photo of one on paper, and it will fly with your words."
-      : "Want to draw your butterfly? Choose a picture of one, and it will fly with your words.";
-    message.append(words);
+      ? "Add your own drawing or handwriting? Scan this with your phone. Draw there, or take a photo of your drawing or your words written on paper, and it will fly with what you said."
+      : "Add your own drawing or handwriting? Choose a photo of it, and it will fly with what you said.";
+    card.append(words);
 
     if (online) {
       let qr = document.createElement("div");
       qr.className = "qr";
       qr.textContent = "Making the code…";
-      message.append(qr);
+      card.append(qr);
       Promise.all([listen(), load(QR)])
         .then(([p]) => {
           let link = new URL("draw.html", location.href);
@@ -127,7 +153,7 @@ const Upload = (() => {
     row.className = "row";
     let pick = document.createElement("label");
     pick.className = "pick";
-    pick.textContent = "Choose a picture";
+    pick.textContent = "Choose a photo";
     let file = document.createElement("input");
     file.type = "file";
     file.accept = "image/*";
@@ -149,14 +175,14 @@ const Upload = (() => {
       message.remove();
     });
     row.append(pick, no);
-    message.append(row);
+    card.append(row);
 
     // only the newest reply can still be drawn
     for (let old of waiting.values()) old.remove();
     waiting.clear();
     waiting.set(entry.id, message);
-    log.append(message);
-    log.scrollTop = log.scrollHeight;
+    el("sketch-holder").parentElement.append(message);
+    chat("note", "A butterfly is bringing you a card.");
   }
 
   return { offer };

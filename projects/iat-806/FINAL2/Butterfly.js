@@ -183,6 +183,7 @@ class Butterfly {
     this.doing = isNew ? "arriving" : "home";
     this.rested = 0; // frames spent on the shoulder
     this.homeAt = -1e6; // the frame it settled on its flower, when its maple leaf falls (Research.js)
+    this.sownAt = isNew ? frameCount : -1e6; // when its flower began to grow from what was written
     if (isNew) {
       this.x = width / 2; // it comes down from where the words were written
       this.y = 10;
@@ -194,7 +195,7 @@ class Butterfly {
   }
 
   flower() {
-    // not under the bench
+    // not where the person lies
     let spots = landscape.flowers.filter(
       (spot) => abs(spot.x - sitter.x()) > (width < 500 ? 135 : 185) * sitter.size(),
     );

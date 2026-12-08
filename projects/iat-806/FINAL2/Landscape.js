@@ -473,8 +473,15 @@ class Landscape {
     return c;
   }
 
-  // a small flower on a branch beside the place where a butterfly lives
-  showFlower(x, y, kind, hue) {
+  // A small flower on a branch, where a butterfly lives. It grows from what someone wrote: grow goes from
+  // 0 (a shoot coming out of the ground) to 1 (open), and it leans with the wind.
+  showFlower(x, y, kind, hue, grow = 1) {
+    if (grow <= 0) return;
+    push();
+    translate(x + 2, y + 30); // from where it comes out of the ground
+    rotate(calm ? 0 : sin(frameCount * 0.03 + x * 0.05) * wind(x) * 0.05);
+    scale(0.25 + 0.75 * grow, grow);
+    translate(-x - 2, -y - 30);
     penLine(x, y, x + 2, y + 30, 2.4);
     penLine(x + 1, y + 23, x + 13, y + 13, 2.2, 4);
     penLine(x + 2, y + 26, x - 8, y + 19, 2.2, 4);
@@ -497,6 +504,7 @@ class Landscape {
       fill(240, 20, 8);
       circle(0, -1, 3);
     }
+    pop();
     pop();
   }
 
@@ -671,11 +679,12 @@ class Landscape {
       tree.show(this.light);
     }
 
-    // a flower for each butterfly that has settled
+    // a flower for everything anyone has written: it starts growing as soon as it's sent, and is open by
+    // the time its butterfly comes to live on it
     for (let butterfly of butterflies) {
-      if (butterfly.doing !== "home") continue;
       let { x, y } = butterfly.flower();
-      this.showFlower(x, y, (butterfly.entry.spot || 0) % 4, butterfly.entry.hue);
+      let t = calm ? 1 : constrain((frameCount - butterfly.sownAt) / 240, 0, 1);
+      this.showFlower(x, y, (butterfly.entry.spot || 0) % 4, butterfly.entry.hue, t * t * (3 - 2 * t));
     }
   }
 

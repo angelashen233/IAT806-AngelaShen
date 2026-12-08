@@ -34,8 +34,8 @@ const JOURNAL_AFTER = [
 let journalPage = 0;
 let journalUnlocked = false; // once the lock is open, it stays open for this visit
 
-// The lock: a birthday, chosen on a calendar. Only the day and the month count, not the year.
-const JOURNAL_BIRTHDAY = { month: 12, day: 26 };
+// The lock: a birthday, chosen on a calendar: December 26, 2002.
+const JOURNAL_BIRTHDAY = { year: 2002, month: 12, day: 26 };
 
 // The rose bush: in the near meadow, off to the left, so it's only in sight once you've looked left (two
 // presses of ◀, or A, or a drag).
@@ -164,8 +164,9 @@ function showJournalRose(lit) {
 function tryJournalLock(event) {
   event.preventDefault();
   let value = el("journal-birthday").value; // "yyyy-mm-dd" from the calendar
-  let [, month, day] = value.split("-").map(Number);
-  if (month === JOURNAL_BIRTHDAY.month && day === JOURNAL_BIRTHDAY.day) {
+  let [year, month, day] = value.split("-").map(Number);
+  let { year: y, month: m, day: d } = JOURNAL_BIRTHDAY;
+  if (year === y && month === m && day === d) {
     journalUnlocked = true;
     el("journal-wrong").textContent = "";
     showJournalPart("gate");
