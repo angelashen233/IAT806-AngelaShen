@@ -46,16 +46,39 @@ class Tree extends Woody {
   constructor(x, y, tall, turn) {
     super(x, y, tall, turn);
     this.kind = "cedar";
-    // the branches, from the bottom up: how high, how far out, and a little difference between them.
-    // Every cedar is a little different: how many tiers, how wide, how far its fringes hang.
-    let many = floor(random(7, 12));
+    // The boughs, from the bottom up. The two sides don't grow at the same height: they take turns
+    // up the trunk, and now and then one is missing. Each sags under its foliage and lifts at the tip,
+    // and the foliage hangs in uneven tassels, deepest in the middle of the bough.
+    let many = floor(random(6, 10));
     let wide = random(0.85, 1.2);
     let droop = random(0.8, 1.3);
-    this.tiers = Array.from({ length: many }, (_, k) => {
-      let up = 0.22 + (k / many) * 0.7;
-      let out = (0.34 * (1 - (up - 0.22) / 0.78) + 0.05) * random(0.8, 1.2) * wide;
-      return { up, out, hang: random(0.05, 0.09) * droop, sides: [-1, 1].map((side) => side * random(0.85, 1.15)) };
-    });
+    this.boughs = [];
+    for (let k = 0; k < many; k++) {
+      for (let side of [-1, 1]) {
+        if (k > 1 && random() < 0.12) continue; // a gap
+        let up = 0.24 + ((k + (side > 0 ? 0.5 : 0)) / many) * 0.64 + random(-0.015, 0.015);
+        if (up > 0.9) continue;
+        let out = (0.34 * (1 - (up - 0.22) / 0.78) + 0.05) * random(0.75, 1.2) * wide;
+        let tassels = floor(random(4, 8));
+        this.boughs.push({
+          up,
+          out,
+          side,
+          rise: random(-0.01, 0.05),
+          sag: random(0.04, 0.11) * droop * (0.6 + out * 1.6),
+          lift: random(0.015, 0.05),
+          hang: random(0.045, 0.085) * droop * (0.7 + out),
+          tassels: Array.from({ length: tassels }, (_, i) => ({
+            f: lerp(0.22, 0.95, i / (tassels - 1)) + random(-0.06, 0.06),
+            long: random(0.5, 1.2),
+            lean: random(0.45, 1.1),
+            ticks: floor(random(2, 4)),
+          })),
+          light: random() < 0.45,
+        });
+      }
+    }
+    this.boughs.sort((a, b) => b.up - a.up); // the top first, so the lower ones are in front
     this.green = CEDAR_GREEN.map((part) => part + random(-12, 12));
     this.light = CEDAR_LIGHT.map((part) => part + random(-12, 12));
   }
@@ -72,18 +95,27 @@ class Tree extends Woody {
     return [[-0.08, 0], [-0.045, 0.035], [-0.028, 0.14], [-0.02, 0.32], [0.02, 0.32], [0.026, 0.14], [0.042, 0.035], [0.085, 0]].map(([out, up]) => this.at(out, up, still));
   }
 
-  // One branch: the line it grows along, sweeping down and turning up at the end, and the spray of
-  // foliage hanging under it, with a scalloped edge. side: -1 or 1 (with a little difference).
-  branch({ up, out, hang }, side, still = false) {
-    let along = (f) => [side * out * f, up - 0.075 * f + 0.03 * max(0, f - 0.8) / 0.2]; // the J
-    let line = [0, 0.3, 0.6, 0.85, 1].map(along);
-    let fringe = [1, 0.86, 0.72, 0.58, 0.44, 0.3, 0.16, 0.04].map((f, n) => {
+  // One bough: the line it grows along (out a little, sagging, then lifting at the tip, like a J), the
+  // foliage around it (a crescent, thin at the trunk and the tip, deepest in the middle), and the
+  // tassels of foliage hanging from it.
+  branch(b, still = false) {
+    let { up, out, side, rise, sag, lift, hang } = b;
+    let along = (f) => [side * out * f, up + rise * f - sag * pow(f, 1.5) + lift * pow(max(0, (f - 0.68) / 0.32), 2)];
+    let depth = (f) => hang * pow(sin(PI * constrain((f - 0.06) / 0.98, 0, 1)), 0.7);
+    let fs = [0, 0.12, 0.25, 0.38, 0.5, 0.62, 0.74, 0.86, 1];
+    let line = fs.map(along);
+    let top = fs.map((f) => { let [o, u] = along(f); return [o, u + depth(f) * 0.22]; });
+    let tassels = b.tassels.map(({ f, long, lean }) => {
       let [o, u] = along(f);
-      return [o, u - hang * (0.45 + f * 0.55) * (n % 2 ? 0.7 : 1)];
+      let d = max(depth(f), hang * 0.25) * long;
+      // a frond: out along the bough first, then drooping
+      return [[o, u], [o + side * d * lean * 0.45, u - d * 0.3], [o + side * d * lean * 0.7, u - d * 0.68], [o + side * d * lean * 0.78, u - d]];
     });
-    let spray = [...line.map(([o, u]) => [o, u + 0.012]), ...fringe];
+    // the underside follows the tassel ends, so it's uneven
+    let under = [...tassels].reverse().map((t) => t[t.length - 1]);
+    let spray = [...top, ...under, line[0]];
     let place = ([o, u]) => this.at(o, u, still);
-    return { line: line.map(place), spray: spray.map(place), fringe: fringe.map(place) };
+    return { line: line.map(place), spray: spray.map(place), tassels: tassels.map((t) => t.map(place)) };
   }
 
   // the top, leaning over the way a cedar's leader does
@@ -96,15 +128,13 @@ class Tree extends Woody {
   paint(light) {
     let seed = round(this.x);
     this.trunkPaint = washSprite(this.trunk(true), CEDAR_BARK, { strength: light * 0.75, spread: 3, layers: 16, seed });
-    this.sprayPaint = this.tiers.map((tier, k) =>
-      tier.sides.map((side, n) =>
-        washSprite(this.branch(tier, side, true).spray, k % 2 ? this.light : this.green, {
-          strength: light * (0.75 + (k % 3) * 0.08),
-          spread: this.tall * 0.012,
-          layers: 18,
-          seed: seed + k * 2 + n + 1,
-        }),
-      ),
+    this.sprayPaint = this.boughs.map((b, k) =>
+      washSprite(this.branch(b, true).spray, b.light ? this.light : this.green, {
+        strength: light * (0.72 + (k % 3) * 0.08),
+        spread: this.tall * 0.014,
+        layers: 18,
+        seed: seed + k + 1,
+      }),
     );
   }
 
@@ -125,33 +155,43 @@ class Tree extends Woody {
     strokeWeight(thick * 0.45);
     for (let out of [-0.03, -0.012, 0.008, 0.026]) roughLine(...this.at(out * 1.3, 0.01), ...this.at(out * 0.6, 0.3), 2, out * 99);
 
-    // the branches from the top down, so the lower ones are in front
-    for (let k = this.tiers.length - 1; k >= 0; k--) {
-      let tier = this.tiers[k];
-      tier.sides.forEach((side, n) => {
-        let { line: stem, spray, fringe } = this.branch(tier, side);
-        let flutter = calm ? 0 : sin(frameCount * 0.05 + k * 1.3 + n) * wind(this.x) * 1.4;
-        noStroke();
-        fill(...PAPER);
-        landscape.shape(spray.map(([x, y]) => [x + flutter, y]));
-        showSprite(this.sprayPaint[k][n], this.bend(tier.up) + flutter, 0, "multiply");
-        // the branch, then the scalloped edge of the hanging foliage, and a few short strokes inside it
-        stroke(...INK);
-        strokeWeight(thick * 0.9);
-        noFill();
+    // the boughs from the top down (sorted that way), so the lower ones are in front
+    this.boughs.forEach((b, k) => {
+      let { line: stem, spray, tassels } = this.branch(b);
+      let flutter = calm ? 0 : sin(frameCount * 0.05 + k * 1.3) * wind(this.x) * 1.4;
+      let move = ([x, y], f = 1) => [x + flutter * f, y];
+      noStroke();
+      fill(...PAPER);
+      landscape.shape(spray.map((p) => move(p)));
+      showSprite(this.sprayPaint[k], this.bend(b.up) + flutter, 0, "multiply");
+      stroke(...INK);
+      noFill();
+      // the bough: thick at the trunk, thin at the tip
+      for (let i = 0; i < stem.length - 1; i++) {
+        strokeWeight(thick * lerp(1, 0.35, i / (stem.length - 1)));
+        line(...move(stem[i]), ...move(stem[i + 1]));
+      }
+      // the fronds droop off the bough and sway a little more than it does, each with a few short
+      // strokes for the flat sprays of scale-leaves along it
+      for (let [n, tassel] of tassels.entries()) {
+        let sway = 1 + (n % 3) * 0.25;
+        let pts = tassel.map((p) => move(p, sway));
+        strokeWeight(thick * 0.45);
         beginShape();
-        for (let [x, y] of stem) vertex(x + flutter, y);
+        for (let p of pts) vertex(...p);
         endShape();
-        strokeWeight(thick * 0.6);
-        beginShape();
-        for (let [x, y] of fringe) vertex(x + flutter, y);
-        endShape();
-        for (let i = 1; i < fringe.length - 1; i += 2) {
-          let [x, y] = fringe[i];
-          line(x + flutter, y - t * 0.006, x + flutter + t * 0.004, y - t * 0.03);
+        strokeWeight(thick * 0.3);
+        let ticks = b.tassels[n].ticks;
+        for (let i = 0; i < ticks; i++) {
+          let [x1, y1] = pts[1 + (i % (pts.length - 1))];
+          let [x2, y2] = pts[min(pts.length - 1, 2 + (i % (pts.length - 2)))];
+          let s = (i % 2 ? -1 : 1) * b.side;
+          let mx = lerp(x1, x2, 0.4);
+          let my = lerp(y1, y2, 0.4);
+          line(mx, my, mx + s * t * 0.012, my + t * 0.014);
         }
-      });
-    }
+      }
+    });
 
     // the leaning top
     stroke(...INK);
@@ -242,9 +282,15 @@ class Maple extends Woody {
     for (let out of [-0.02, 0.0, 0.02]) roughLine(...this.at(out * 1.4, 0.02), ...this.at(out, 0.34), 2, out * 77 + 3);
 
     // the great limbs, under the leaves
+    // each limb leaves the trunk steeply, bends outward at an elbow, and forks into two
     for (let [k, limb] of this.limbs.entries()) {
-      penLine(...this.at(0, limb.from), ...this.at(limb.out, limb.up), thick * 1.1, 3, k + 11);
-      penLine(...this.at(limb.out * 0.6, lerp(limb.from, limb.up, 0.6)), ...this.at(limb.out * 1.3, limb.up + 0.07), thick * 0.6, 3, k + 21);
+      let foot = this.at(limb.out * 0.08, limb.from);
+      let elbow = this.at(limb.out * 0.5, lerp(limb.from, limb.up, 0.62));
+      let end = this.at(limb.out, limb.up);
+      let fork = this.at(limb.out * 1.25 + (k % 2 ? 0.03 : -0.03), limb.up + 0.08);
+      penLine(...foot, ...elbow, thick * 1.15, 3, k + 11);
+      penLine(...elbow, ...end, thick * 0.8, 3, k + 31);
+      penLine(...elbow, ...fork, thick * 0.55, 3, k + 21);
     }
 
     // the clumps of leaves, each moving a little on its own
