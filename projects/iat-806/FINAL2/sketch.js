@@ -92,10 +92,13 @@ function moveCamera() {
   // the way back only shows once they're out of sight (behind the chat panel counts as out of sight)
   let [bx, by] = toScreen(sitter.x(), sitter.y());
   let away = bx < 30 || bx > chatPanelEdge() - 30 || by < 0 || by > height - 10;
-  if (el("look-back").hidden === away) {
-    el("look-back").hidden = !away;
-    // and you can only tell them something when you're facing them (final2.css hides the box otherwise)
-    document.body.classList.toggle("turned-away", away);
+  if (el("look-back").hidden === away) el("look-back").hidden = !away;
+  // and you can only tell them something when you're facing them (final2.css hides the box otherwise),
+  // unless you've started writing: then it stays, so your words don't vanish
+  let hide = away && !el("inspires").value.trim();
+  if (document.body.classList.contains("turned-away") !== hide) {
+    document.body.classList.toggle("turned-away", hide);
+    if (hide && document.activeElement?.closest("#form")) document.activeElement.blur();
   }
 }
 
@@ -348,9 +351,13 @@ function draw() {
   landscape.clipToSketched(); // a new view, and the person in it, appear as the lines sweep across
   landscape.showBack(); // the sky, the clouds, the mountains and the lake, each at its own depth
   landscape.showFog(); // softened by fog, so the near things stand out
+  landscape.showMiddle(); // the forest round the clearing, row behind row, with fog lying in each
+  push();
   translate(...lookShift()); // then the near things
   landscape.showFore();
   sitter.show();
+  pop();
+  landscape.showGroundMist(); // and a thin mist low over the grass
   pop();
 
   placeWords();

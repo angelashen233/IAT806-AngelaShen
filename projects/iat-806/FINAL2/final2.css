@@ -1074,12 +1074,13 @@ main > .picture {
   transform: rotate(180deg);
 }
 
-/* you tell them only when you're facing them: turned away, the box fades out (but not while you're typing) */
+/* you tell them only when you're facing them: turned away, the box fades out (sketch.js keeps it while
+   something is written in it) */
 #form {
   transition: opacity 0.35s, visibility 0.35s;
 }
 
-body.turned-away #form:not(:focus-within) {
+body.turned-away #form {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;

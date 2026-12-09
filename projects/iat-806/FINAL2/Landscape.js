@@ -342,7 +342,7 @@ class Landscape {
   // they're all done: so when someone answers, the view keeps moving while its colour is painted.
   *stillSteps() {
     let n = {};
-    let pictures = (of) => [of.still, of.shore, of.high, ...(of.cloudPictures || []), ...(of.lowClouds || []).map((c) => c.g)];
+    let pictures = (of) => [of.still, of.shore, of.high, ...(of.cloudPictures || []), ...(of.lowClouds || []).map((c) => c.g), ...(of.walls || []).map((w) => w.g)];
     let done = false;
     try {
       yield* this.stillParts(n);
@@ -375,8 +375,8 @@ class Landscape {
     g.strokeCap(ROUND);
     let [from, to] = this.span();
     let i = 0;
-    for (let x = from; x < to; x += 0.009 + rand(0.014)) {
-      if (!w.forest(x) || rand() < 0.35 - this.light * 0.25) continue;
+    for (let x = from; x < to; x += 0.006 + rand(0.008)) {
+      if (!w.forest(x) || rand() < 0.15 - this.light * 0.1) continue; // thick forest
       let [px] = this.at([x, 0]);
       let tall = height * rand(0.04, 0.085);
       let foot = base + 3;
@@ -412,6 +412,8 @@ class Landscape {
     yield* this.highSteps(n, X0, X1);
     yield* this.lowSteps(n, X0, X1);
     inkFade = 1;
+    // the forest round the clearing: rows of trees at the meadow's edge, open in front of them
+    yield* this.wallSteps(n, X0, X1);
 
     // tufts of grass, all the way round: the colour is still, and the blades move in showFore()
     let low = height * 0.74;
@@ -444,7 +446,7 @@ class Landscape {
     let spots = [{ x: side, y: height * 0.86, size: random(0.92, 1.06), turn: 1 }, { x: width - side, y: height * 0.87, size: random(0.8, 0.95), turn: -1 }];
     if (random() < 0.75) spots.push({ x: side + tall * random(0.18, 0.26), y: height * 0.8, size: random(0.52, 0.66), turn: 1 });
     if (random() < 0.45) spots.push({ x: width - side - tall * random(0.2, 0.28), y: height * 0.81, size: random(0.5, 0.62), turn: -1 });
-    let around = round(YAW_MAX * 2.5); // a few for each turn, each way
+    let around = round(YAW_MAX * 3.5); // several for each turn, each way
     for (let k = 0; k < around; k++) {
       let out = (k + random(0.3, 0.9)) / around * YAW_MAX * panX();
       spots.push({ x: -out, y: height * random(0.8, 0.9), size: random(0.6, 1.05), turn: random() < 0.5 ? 1 : -1 });
@@ -674,6 +676,118 @@ class Landscape {
       pen.drawImage(b.ownPicture(), x + w / 2 - d / 2, y + h * 0.52 - d / 2, d, d);
       pen.restore();
     });
+  }
+
+  // The forest round the clearing. They lie in a clearing in the woods: two rows of firs, cedars and
+  // hemlocks stand close together along the meadow's far edge, the back row smaller and lost in the fog,
+  // the front row tall. In front of them the trees open, so you see out across the lake to the mountains;
+  // turn, and it's forest all round. Painted once, each row on its own picture, at its own depth.
+  *wallSteps(n, X0, X1) {
+    let rnd = makeRandom((WORLD_SEED % 100000) + this.world.who * 41 + 3);
+    let rand = (a, b) => a + rnd() * (b - a);
+    let middle = sitter.x();
+    let rows = [
+      { depth: 0.9, base: 0.69, tall: [0.14, 0.28], step: [9, 20], gap: 0.3, fade: FOG * 1.5, green: [70, 110, 94], strength: 0.6, weight: 1.3, mist: 0.1 },
+      { depth: 0.95, base: 0.75, tall: [0.3, 0.56], step: [16, 34], gap: 0.46, fade: 0.62, green: [52, 94, 72], strength: 0.8, weight: 1.9, mist: 0.14 },
+    ];
+    n.walls = [];
+    for (let [k, row] of rows.entries()) {
+      // where the trees stand: thick away from the opening in front of the person, and taller there
+      let trees = [];
+      for (let x = X0; x < X1; x += rand(...row.step)) {
+        let away = abs(x - middle) / this.wide();
+        let thick = constrain((away - row.gap) / 0.22, 0, 1);
+        thick = thick * thick * (3 - 2 * thick);
+        if (rnd() > thick * 0.95 + 0.02) continue;
+        let tall = height * rand(...row.tall) * (0.7 + 0.45 * thick);
+        trees.push({ x, y: height * row.base + rnd() * height * 0.02, tall, half: tall * rand(0.15, 0.21), seed: 1000 + k * 500 + trees.length });
+      }
+      trees.sort((a, b) => a.y - b.y);
+      let top = height * (row.base - row.tall[1] * 1.2) - 10;
+      let bottom = height * (row.base + 0.03);
+      let g = createGraphics(X1 - X0, bottom - top);
+      g.pixelDensity(1); // soft and far: one to one is plenty, and it's very wide
+      g.translate(-X0, -top);
+      g.strokeJoin(ROUND);
+      g.strokeCap(ROUND);
+      for (let [i, t] of trees.entries()) {
+        // a spire of drooping boughs: their tips, and a notch in between each
+        let side = (s) => {
+          let points = [];
+          for (let b = 1; b <= 7; b++) {
+            let f = b / 7;
+            let yy = t.y - t.tall * (1 - f * 0.86);
+            let w = t.half * pow(f, 0.85) * rand(0.8, 1.15);
+            points.push([t.x + s * w * 0.3, yy - t.tall * 0.02], [t.x + s * w, yy + w * 0.3]);
+          }
+          return points;
+        };
+        let outline = [[t.x, t.y - t.tall], ...side(1), [t.x + t.half * 0.2, t.y - t.tall * 0.1], [t.x - t.half * 0.2, t.y - t.tall * 0.1], ...side(-1).reverse()];
+        g.noStroke();
+        g.fill(...PAPER); // paper first, so the trees behind don't show through
+        g.beginShape();
+        for (let p of outline) g.vertex(...p);
+        g.endShape(CLOSE);
+        let tint = row.green.map((c) => c + rand(-12, 12));
+        watercolour(g, outline, tint, { strength: this.light * row.strength, spread: 3, layers: 4, grain: 0.3, seed: t.seed });
+        if (this.light > 0 && k === 1) watercolour(g, shadeOf(outline, t.half * 0.35, 0.75), darker(tint, 0.55), { strength: this.light * 0.4, spread: 2, layers: 3, clip: outline, seed: t.seed + 7 }); // (the far row is too far for it to show)
+        g.stroke(...INK, 255 * row.fade);
+        g.strokeWeight(row.weight);
+        g.noFill();
+        g.beginShape();
+        for (let p of outline) g.vertex(...p);
+        g.endShape(CLOSE);
+        g.strokeWeight(row.weight * 1.2);
+        g.line(t.x, t.y, t.x, t.y - t.tall * 0.12); // the trunk at its foot
+        if (i % 24 === 23) yield;
+      }
+      n.walls.push({ g, x0: X0, y0: top, depth: row.depth, base: height * row.base, mist: height * row.mist });
+      yield;
+    }
+  }
+
+  // The forest rows, each with fog lying in it (called after showFog, before the near things). Each layer
+  // of trees stands a little out of the fog behind it, so the forest goes back and back.
+  showMiddle() {
+    for (let [k, wall] of (this.walls || []).entries()) {
+      let [sx, sy] = lookShift(wall.depth);
+      image(wall.g, wall.x0 + sx, wall.y0 + sy);
+      this.fogBand(wall.base + sy, wall.mist, sx, k, 0.55 - k * 0.12);
+    }
+  }
+
+  // a layer of fog lying along the ground at y: thickest low down, thinning upwards, with soft banks
+  // drifting through it. shift: how far its layer has moved as you look round.
+  fogBand(y, deep, shift, k, much) {
+    let pen = drawingContext;
+    pen.save();
+    let fog = pen.createLinearGradient(0, y - deep, 0, y + deep * 0.3);
+    fog.addColorStop(0, "rgba(253,253,251,0)");
+    fog.addColorStop(0.7, `rgba(253,253,251,${much})`);
+    fog.addColorStop(1, `rgba(253,253,251,${much * 0.3})`);
+    pen.fillStyle = fog;
+    pen.fillRect(0, y - deep, width, deep * 1.3);
+    let span = width * 1.8;
+    for (let b = 0; b < 4; b++) {
+      let drift = calm ? 0 : frameCount * (0.15 + b * 0.04 + k * 0.05);
+      let x = ((((b * 0.47 + k * 0.2) * span + drift + shift) % span) + span) % span - width * 0.4;
+      let r = width * (0.18 + (b % 2) * 0.08);
+      let bank = pen.createRadialGradient(x, y - deep * 0.25, 0, x, y - deep * 0.25, r);
+      bank.addColorStop(0, `rgba(253,253,251,${much * 0.8})`);
+      bank.addColorStop(1, "rgba(253,253,251,0)");
+      pen.fillStyle = bank;
+      pen.beginPath();
+      pen.ellipse(x, y - deep * 0.25, r, deep * 0.55, 0, 0, Math.PI * 2);
+      pen.fill();
+    }
+    pen.restore();
+  }
+
+  // Mist on the ground in the clearing, in front of everything: low, thin, drifting slowly, so the grass
+  // and the feet of the trees go soft. Drawn on the screen, after the near things (sketch.js).
+  showGroundMist() {
+    let [fx] = lookShift(DEPTH.fore);
+    this.fogBand(height * 0.97, height * 0.16, fx * 0.1, 2, 0.22);
   }
 
   // the low banks, at their depth, drifting a little (called at the end of showBack)
