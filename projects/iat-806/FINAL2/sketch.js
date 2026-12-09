@@ -160,7 +160,7 @@ let moments = [
   {
     says: "Sometimes I don't see the point of any of it.",
     choices: [
-      ["Are you thinking about suicide?", "…Sometimes. I was scared to say it.", "Asking directly is all right. A review of the research found no significant rise in suicidal thoughts from being asked, and talking may even reduce them."],
+      ["Are you thinking about suicide?", "â€¦Sometimes. I was scared to say it.", "Asking directly is all right. A review of the research found no significant rise in suicidal thoughts from being asked, and talking may even reduce them."],
       ["But you have so much to live for!", "I know. That makes me feel worse.", "Giving someone your reasons can feel like an argument. Listen for theirs instead."],
       ["That sounds really heavy. I'm glad you told me.", "Thanks for not panicking.", "Staying calm and listening helps them keep talking. The next step is to ask directly about suicide, so you know how to help."],
     ],
@@ -216,7 +216,7 @@ function setup() {
   canvas.parent("sketch-holder");
   // a press on the view: a click if it stays put, a look around if it's dragged
   canvas.mousePressed(() => {
-    if (landscape.job) return; // still being painted: nothing to touch yet
+    if (landscape.job && !landscape.jobQuiet) return; // still being painted: nothing to touch yet
     press ={ x: mouseX, y: mouseY, yaw: cam.toYaw, pitch: cam.toPitch, dragged: false };
   });
   frameRate(60);
@@ -325,7 +325,7 @@ function tuneDensity() {
 // join works the same way. Up and down still scroll the page.
 function mouseWheel(event) {
   let onView = mouseX >= 0 && mouseX <= width && mouseY >= 0 && mouseY <= height;
-  if (!onView || document.body.classList.contains("intro") || landscape.job) return;
+  if (!onView || document.body.classList.contains("intro") || (landscape.job && !landscape.jobQuiet)) return;
   if (abs(event.deltaX) <= abs(event.deltaY)) return;
   look(event.deltaX / panX(), 0);
   return false;
@@ -333,7 +333,7 @@ function mouseWheel(event) {
 
 function draw() {
   // while the view is still being painted, keep painting it, and leave the last picture up meanwhile
-  if (!landscape.work(document.body.classList.contains("intro") ? 30 : 12)) return;
+  if (!landscape.work(document.body.classList.contains("intro") ? 30 : 12) && !landscape.jobQuiet) return;
   for (let butterfly of butterflies) butterfly.move();
   say(sitter.update(butterflies)); // the ones that have landed have poured their sand in
   if (sitter.who !== landscape.who) return repaint(true); // someone new on the bench: their view is sketched in
@@ -455,7 +455,7 @@ function showChips() {
       chip.textContent = idea;
       chip.addEventListener("click", () => {
         let box = el("inspires");
-        box.placeholder = "Maybe… " + idea.charAt(0).toLowerCase() + idea.slice(1);
+        box.placeholder = "Maybeâ€¦ " + idea.charAt(0).toLowerCase() + idea.slice(1);
         box.focus();
       });
       return chip;
@@ -511,7 +511,7 @@ function share() {
   if (!inspires) return;
   let entry = garden.add("", inspires, askNow());
   butterflies.push(new Butterfly(entry, true));
-  repaint();
+  repaint(true); // more colour, painted while the view keeps moving
   window.Music?.duck(false);
   window.Music?.cue("send");
   post("you", inspires);
@@ -595,8 +595,8 @@ function showMoment(number) {
   let done = number === moments.length;
   el("practice-step").textContent = done ? "The next morning" : "Moment " + (number + 1) + " of " + moments.length;
   el("practice-says").textContent = done
-    ? "“I talked to someone, and I'm seeing them again this week. Are you still free for breakfast?”"
-    : "“" + moments[number].says + "”";
+    ? "â€œI talked to someone, and I'm seeing them again this week. Are you still free for breakfast?â€"
+    : "â€œ" + moments[number].says + "â€";
   el("practice-answer").replaceChildren();
   el("practice-next").hidden = !done;
   el("practice-next").textContent = done ? "Practise again" : number === moments.length - 1 ? "The next morning" : "Next moment";
@@ -614,7 +614,7 @@ function showMoment(number) {
       button.addEventListener("click", () => {
         let they = document.createElement("p");
         let because = document.createElement("p");
-        they.textContent = "“" + reply + "”";
+        they.textContent = "â€œ" + reply + "â€";
         because.textContent = why;
         because.className = "help";
         button.classList.add("seen");
@@ -694,6 +694,7 @@ function setUpPage() {
   el("look-right").addEventListener("click", () => look(0.34, 0));
   el("look-up").addEventListener("click", () => look(0, cam.toPitch > 0.9 ? -1 : 0.5));
   el("look-back").addEventListener("click", () => look(0, 0, true));
+  el("keep-view").addEventListener("click", () => Upload.keepView()); // the whole view, to keep (Upload.js)
   el("sketch-holder").addEventListener("keydown", (event) => {
     let moves = { ArrowLeft: [-0.12, 0], ArrowRight: [0.12, 0], ArrowUp: [0, 0.12], ArrowDown: [0, -0.12] };
     if (event.key === "Home") look(0, 0, true);
@@ -754,13 +755,13 @@ function setUpPage() {
     garden.remove(chosen.entry.id);
     butterflies = butterflies.filter((butterfly) => butterfly !== chosen);
     openButterfly(null);
-    repaint();
+    repaint(true); // more colour, painted while the view keeps moving
     updatePage();
   });
 
   el("save").addEventListener("click", () => {
     let link = document.createElement("a");
-    link.href = URL.createObjectURL(new Blob(["﻿" + garden.asText()], { type: "text/plain;charset=utf-8" }));
+    link.href = URL.createObjectURL(new Blob(["ï»¿" + garden.asText()], { type: "text/plain;charset=utf-8" }));
     link.download = "butterflies.txt";
     link.click();
   });
@@ -769,7 +770,7 @@ function setUpPage() {
     garden.clear();
     butterflies = [];
     openButterfly(null);
-    repaint();
+    repaint(true); // more colour, painted while the view keeps moving
     updatePage();
   });
 }

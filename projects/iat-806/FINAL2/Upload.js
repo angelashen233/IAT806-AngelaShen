@@ -33,6 +33,7 @@ const Upload = (() => {
     peer = new Peer("bench-" + Math.random().toString(36).slice(2, 10));
     peer.on("connection", (conn) => {
       conn.on("data", async (data) => {
+        if (data?.type === "want-view") return conn.send(kept ? { type: "view", image: kept } : { type: "no-view" }); // keep.html
         if (!data || data.type !== "drawing" || !waiting.has(data.entry)) return;
         let ok = await receive(data.entry, data.image);
         conn.send({ type: ok ? "got-it" : "not-a-picture" });
@@ -78,12 +79,14 @@ const Upload = (() => {
     let entry = garden.entries.find((e) => e.id === id);
     if (!entry) return false;
     entry.drawing = picture;
+    // every third picture floats up into the sky as a cloud of its own instead (Landscape.js)
+    entry.asCloud = garden.entries.filter((e) => e.drawing).length % 3 === 0;
     garden.save(); // if the browser won't keep it, it still flies for this visit
     let message = waiting.get(id);
     waiting.delete(id);
     message?.remove();
     window.Music?.cue("land", 200);
-    chat("note", "Your picture is flying now, with your words.");
+    chat("note", entry.asCloud ? "Your picture has floated up into the sky: look for it in a cloud." : "Your picture is flying now, with your words, on a butterfly's wings.");
     return true;
   }
 
@@ -185,5 +188,92 @@ const Upload = (() => {
     chat("note", "A butterfly is bringing you a card.");
   }
 
-  return { offer };
+  // ---------------------------------------------------------------------------------------------
+  // Keeping the view: the whole scene as it is now, every butterfly and flower in it, as a picture. A
+  // butterfly brings a card with another QR code: the phone opens keep.html, which asks this page for the
+  // picture (the same way drawings come here, the other way round), and shows it to be saved. Or it can be
+  // saved on this computer.
+  let kept = null; // the picture, while the card is up
+
+  // the view, on paper, with where it is and the day written underneath
+  function viewPicture() {
+    let view = document.querySelector("#sketch-holder canvas");
+    let k = Math.min(1, 1600 / view.width);
+    let w = Math.round(view.width * k);
+    let h = Math.round(view.height * k);
+    let under = Math.round(h * 0.08);
+    let out = document.createElement("canvas");
+    out.width = w;
+    out.height = h + under;
+    let pen = out.getContext("2d");
+    pen.fillStyle = "#fdfdfb";
+    pen.fillRect(0, 0, w, h + under);
+    pen.drawImage(view, 0, 0, w, h);
+    pen.fillStyle = "#101014";
+    pen.font = `${Math.round(under * 0.42)}px "Covered By Your Grace", "Kalam", cursive`;
+    pen.textBaseline = "middle";
+    let place = (landscape.world?.name || "British Columbia") + ", B.C.";
+    let day = new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+    pen.fillText(`${place}  ·  ${butterflies.length} butterflies  ·  ${day}`, under * 0.5, h + under * 0.5);
+    return out.toDataURL("image/jpeg", 0.88);
+  }
+
+  function keepView() {
+    document.querySelector(".carrier.keep")?.remove();
+    kept = viewPicture();
+    let message = document.createElement("div");
+    message.className = "carrier keep";
+    message.setAttribute("role", "dialog");
+    message.setAttribute("aria-label", "A butterfly brought you the view, to keep");
+    message.innerHTML = carrierWings(null);
+    let card = document.createElement("div");
+    card.className = "carrier-card";
+    message.append(card);
+    let preview = document.createElement("img");
+    preview.className = "keep-preview";
+    preview.src = kept;
+    preview.alt = "The view as it is now, with every butterfly and flower in it";
+    let words = document.createElement("p");
+    words.textContent = online ? "Keep this view? Scan this with your phone to save it there, or save it here." : "Keep this view? Save it on this computer.";
+    card.append(preview, words);
+    if (online) {
+      let qr = document.createElement("div");
+      qr.className = "qr";
+      qr.textContent = "Making the code…";
+      card.append(qr);
+      Promise.all([listen(), load(QR)])
+        .then(([p]) => {
+          let link = new URL("keep.html", location.href);
+          link.hash = new URLSearchParams({ from: p.id }).toString();
+          let code = qrcode(0, "M");
+          code.addData(link.href);
+          code.make();
+          let img = document.createElement("img");
+          img.src = code.createDataURL(4, 2);
+          img.alt = "A QR code that opens the view on your phone, to save it";
+          qr.replaceChildren(img);
+        })
+        .catch(() => qr.replaceChildren("The phone link isn't working right now. You can still save it here."));
+    }
+    let row = document.createElement("div");
+    row.className = "row";
+    let save = document.createElement("a");
+    save.className = "pick";
+    save.href = kept;
+    save.download = "the-meadow-" + new Date().toISOString().slice(0, 10) + ".jpg";
+    save.textContent = "Save it here";
+    let close = document.createElement("button");
+    close.type = "button";
+    close.textContent = "Done";
+    close.addEventListener("click", () => {
+      message.remove();
+      kept = null;
+    });
+    row.append(save, close);
+    card.append(row);
+    el("sketch-holder").parentElement.append(message);
+    close.focus();
+  }
+
+  return { offer, keepView };
 })();

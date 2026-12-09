@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Keep the view — The Bench and the Butterflies</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Covered+By+Your+Grace&family=Kalam:wght@400;700&display=swap" rel="stylesheet" />
+    <!-- The page a phone opens from the "keep this view" QR code (Upload.js, keepView). It asks the page that
+         showed the code for its picture of the view, straight from that page (PeerJS), and shows it to save. -->
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+    <style>
+      body {
+        margin: 0;
+        padding: 16px;
+        min-height: 100svh;
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        font-family: "Kalam", "Segoe Print", "Bradley Hand", cursive;
+        color: #101014;
+        background: #fdfdfb;
+        text-align: center;
+      }
+      h1 {
+        margin: 4px 0 0;
+        font-family: "Covered By Your Grace", "Kalam", cursive;
+        font-size: 2rem;
+        font-weight: 400;
+      }
+      p {
+        margin: 0;
+        max-width: 28rem;
+      }
+      img {
+        width: min(96vw, 60rem);
+        border: 2px solid #101014;
+        border-radius: 14px 18px 12px 16px;
+        background: #fff;
+      }
+      img[hidden] {
+        display: none;
+      }
+      a.button {
+        padding: 6px 16px;
+        color: #fdfdfb;
+        background: #101014;
+        border-radius: 255px 18px 225px 18px / 18px 225px 18px 255px;
+        text-decoration: none;
+      }
+      a.button[hidden] {
+        display: none;
+      }
+      .small {
+        font-size: 0.8rem;
+        color: #5c5c62;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>The view, to keep</h1>
+    <p id="status" role="status" aria-live="polite">Asking the meadow for its picture…</p>
+    <img id="view" alt="The view from the meadow, with every butterfly and flower in it" hidden />
+    <a class="button" id="save" download="the-meadow.jpg" hidden>Save the picture</a>
+    <p class="small" id="hint" hidden>On a phone, you can also press and hold the picture to save it to your photos.</p>
+    <script>
+      window.addEventListener("DOMContentLoaded", () => {
+        const status = document.getElementById("status");
+        const from = new URLSearchParams(location.hash.slice(1)).get("from");
+        if (!from || !window.Peer) {
+          status.textContent = from ? "Couldn't reach the meadow. Try scanning the code again." : "This page needs the code the butterfly brought. Scan it again.";
+          return;
+        }
+        let peer = new Peer();
+        let timer = setTimeout(() => {
+          status.textContent = "The meadow didn't answer. Is its page still open, with the card showing? Scan the code again.";
+          peer.destroy();
+        }, 25000);
+        peer.on("error", () => {
+          clearTimeout(timer);
+          status.textContent = "Couldn't reach the meadow. Is its page still open, with the card showing? Scan the code again.";
+        });
+        peer.on("open", () => {
+          let conn = peer.connect(from, { reliable: true });
+          conn.on("open", () => conn.send({ type: "want-view" }));
+          conn.on("data", (data) => {
+            clearTimeout(timer);
+            if (data?.type !== "view" || !/^data:image\/(jpeg|png);base64,/.test(data.image || "")) {
+              status.textContent = "The card was closed before the picture came. Open it again on the big screen, and scan the new code.";
+              return;
+            }
+            let view = document.getElementById("view");
+            let save = document.getElementById("save");
+            view.src = save.href = data.image;
+            view.hidden = save.hidden = document.getElementById("hint").hidden = false;
+            status.textContent = "Here it is, every butterfly in it.";
+            setTimeout(() => peer.destroy(), 1000);
+          });
+        });
+      });
+    </script>
+  </body>
+</html>

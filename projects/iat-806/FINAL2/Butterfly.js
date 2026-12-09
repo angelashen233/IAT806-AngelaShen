@@ -235,7 +235,8 @@ class Butterfly {
   }
 
   size() {
-    return (this.doing === "home" ? constrain(height / 36, 12, 18) : constrain(height / 28, 16, 23)) * this.grow;
+    let own = this.drawing() ? 1.35 : 1; // one carrying someone's own drawing is bigger, so it can be seen
+    return (this.doing === "home" ? constrain(height / 32, 14, 21) : constrain(height / 25, 18, 27)) * this.grow * own;
   }
 
   contains(px, py) {
@@ -294,17 +295,28 @@ class Butterfly {
     }
     let drawing = this.drawing();
     if (drawing) {
-      // their own drawing: the left half is the left wing and the right half the right, opening and
-      // closing about the middle
-      let big = s * 1.5;
+      // their own drawing, big enough to see what they made: the left half is the left wing and the right
+      // half the right, opening and closing about the middle, slowly, so it can be looked at
+      let big = s * 2.2;
       let w = drawing.width;
       let h = drawing.height;
+      let wide = this.flying ? 0.35 + 0.65 * abs(sin(frameCount * 0.12 + this.beat)) : max(open, 0.7);
+      if (calm) wide = 1;
+      noStroke();
+      fill(16, 16, 20, 30);
+      ellipse(3, big * 1.15, big * 1.6 * wide, big * 0.22); // its shadow
       for (let side of [-1, 1]) {
         push();
-        scale(max(open, 0.12), 1);
+        scale(wide, 1);
         drawingContext.drawImage(drawing, side < 0 ? 0 : w / 2, 0, w / 2, h, side < 0 ? -big : 0, -big, big, big * 2);
         pop();
       }
+      stroke(...INK_RGB);
+      strokeWeight(s * 0.14);
+      line(0, -big * 0.45, 0, big * 0.5); // a body down the middle, so it reads as a butterfly
+      strokeWeight(1.6);
+      line(0, -big * 0.45, -big * 0.18, -big * 0.75);
+      line(0, -big * 0.45, big * 0.18, -big * 0.75);
     } else {
       for (let side of [-1, 1]) {
         push();
@@ -326,6 +338,10 @@ class Butterfly {
 
   // the picture of their own butterfly, if they drew one (Upload.js): loaded once, when it's there
   drawing() {
+    return this.entry.asCloud ? null : this.ownPicture(); // (some float as clouds instead: Landscape.js)
+  }
+
+  ownPicture() {
     let source = this.entry.drawing;
     if (!source) return null;
     if (this.picture?.src !== source) {

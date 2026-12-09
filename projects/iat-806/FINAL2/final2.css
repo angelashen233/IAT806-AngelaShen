@@ -641,6 +641,35 @@ main button#look-back {
   border-radius: 255px 18px 225px 18px / 18px 225px 18px 255px;
 }
 
+/* keeping the view (Upload.js, keepView): a button low on the left of the view, and a wider card */
+main button#keep-view {
+  position: absolute;
+  z-index: 3;
+  left: 10px;
+  bottom: 10px;
+  padding: 4px 12px;
+  font: inherit;
+  font-size: 0.8rem;
+  color: #101014;
+  background: #fdfdfb;
+  border: 2px solid #101014;
+  border-radius: 255px 18px 225px 18px / 18px 225px 18px 255px;
+  cursor: pointer;
+}
+
+.carrier.keep {
+  width: min(22rem, 80%);
+}
+
+.keep-preview {
+  display: block;
+  width: 100%;
+  margin: 0 0 6px;
+  border: 1.5px solid #101014;
+  border-radius: 6px 8px 5px 7px;
+}
+
+body.intro #keep-view,
 body.intro .look,
 body.intro #form {
   display: none !important;

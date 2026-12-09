@@ -199,23 +199,24 @@ class Landscape {
   // frame), the lake on a third, and the meadow on a fourth, which moves with the near things.
   // ---------------------------------------------------------------------------
   // (A step at a time: see work(). Before anyone has answered there's no colour, and no sheets at all.)
-  *washSteps() {
+  // n: where the new sheets go (see stillSteps)
+  *washSteps(n) {
     let light = this.light;
     let w = this.world;
     let base = this.horizon();
     let at = (point) => this.at(point);
     let [X0, X1] = [-this.padX(), width + this.padX()];
     let Y0 = -this.padY();
-    this.skyWash = this.hillWash = this.waterWash = this.meadowWash = null;
+    n.skyWash = n.hillWash = n.waterWash = n.meadowWash = null;
     if (light <= 0) return;
-    this.skyWash = layerSheet(X0, Y0, X1 - X0, base - Y0 + 10);
-    this.hillWash = layerSheet(X0, Y0, X1 - X0, base - Y0 + 10);
-    this.waterWash = layerSheet(X0, base - 10, X1 - X0, height * 0.22);
-    this.meadowWash = layerSheet(X0, base, X1 - X0, height - base);
+    n.skyWash = layerSheet(X0, Y0, X1 - X0, base - Y0 + 10);
+    n.hillWash = layerSheet(X0, Y0, X1 - X0, base - Y0 + 10);
+    n.waterWash = layerSheet(X0, base - 10, X1 - X0, height * 0.22);
+    n.meadowWash = layerSheet(X0, base, X1 - X0, height - base);
     let big = { density: 1, layers: 15 };
 
     // the sky, wet-in-wet: deep blue overhead, paler lower down, and a warm glow above the mountains
-    let sky = this.skyWash.ctx;
+    let sky = n.skyWash.ctx;
     watercolour(sky, [[X0 + 10, Y0 + 10], [X1 - 10, Y0 + 10], [X1 - 10, base], [X0 + 10, base]], [176, 204, 236], { ...big, strength: light * 0.6, spread: 34, wet: 10, grain: 0.25, seed: 1 });
     yield;
     watercolour(sky, [[X0 + 10, Y0 + 10], [X1 - 10, Y0 + 10], [X1 - 10, height * 0.02], [X0 + 10, height * 0.08]], [140, 180, 232], { ...big, strength: light * 0.55, spread: 40, wet: 16, grain: 0.2, seed: 6 });
@@ -235,7 +236,7 @@ class Landscape {
     // the mountains: the far range pale and blue in the haze, the middle one deeper, the near one strongest,
     // each only where it shows above the ones in front. Then a darker glaze on the sides facing away from
     // the sun, and dark bare rock.
-    let hills = this.hillWash.ctx;
+    let hills = n.hillWash.ctx;
     watercolour(hills, this.body(w.far), [184, 196, 230], { ...big, strength: light * 0.7, spread: 14, wet: 3, clip: this.above(this.skyline(1, ["near", "mid"])), seed: 15 });
     yield;
     watercolour(hills, this.body(w.mid), [158, 172, 220], { ...big, strength: light * 0.75, spread: 12, wet: 2, clip: this.above(this.ridge()), seed: 16 });
@@ -252,7 +253,7 @@ class Landscape {
     yield;
 
     // the lake, deeper further out, with the mountains upside down in it and the sun's path across it
-    let water = this.waterWash.ctx;
+    let water = n.waterWash.ctx;
     let lake = this.lake();
     watercolour(water, lake, w.lake, { ...big, layers: 26, strength: light, spread: 10, blooms: 3, seed: 9 });
     yield;
@@ -264,7 +265,7 @@ class Landscape {
     yield;
 
     // the meadow, all the way round, with a cool shadow under the bench
-    let meadow = this.meadowWash.ctx;
+    let meadow = n.meadowWash.ctx;
     let top = [[X0 + 8, base + height * 0.12], [width * 0.35, base + height * 0.14], [width * 0.7, base + height * 0.13], [X1 - 8, base + height * 0.115]];
     watercolour(meadow, [...top, [X1 - 8, height - 6], [X0 + 8, height - 6]], [168, 204, 122], { ...big, strength: light * 0.5, spread: 24, wet: 3, blooms: 5, seed: 12 });
     let s = sitter.size();
@@ -290,8 +291,11 @@ class Landscape {
     }
     randomSeed((WORLD_SEED % 100000) + who * 17); // but the trees are new
     el("scene-name").textContent = this.world.name + ", British Columbia. Grown new for this visit from a map of the kind of place, not a real one.";
+    this.job?.return(); // one still being painted is given up
     this.job = this.stillSteps();
     this.jobBorn = slowly ? fresh && !calm : this.born; // a new view, painted slowly, is sketched in once it's ready
+    // only more colour, the same view at the same size: the old one stays up and keeps moving meanwhile
+    this.jobQuiet = slowly && !fresh && this.paintedSize === width + "x" + height;
     if (!slowly) this.work(Infinity);
   }
 
@@ -334,37 +338,57 @@ class Landscape {
   // far shore, the clouds, the grass and the trees close by. (Under the bench is left clear: that's where
   // you write, index.html.)
   // ---------------------------------------------------------------------------
+  // The new pictures are painted off to one side (n) while the old ones stay up, and swapped in when
+  // they're all done: so when someone answers, the view keeps moving while its colour is painted.
   *stillSteps() {
-    for (let picture of [this.still, this.shore, this.high, ...(this.cloudPictures || []), ...(this.lowClouds || []).map((c) => c.g)]) picture?.remove();
+    let n = {};
+    let pictures = (of) => [of.still, of.shore, of.high, ...(of.cloudPictures || []), ...(of.lowClouds || []).map((c) => c.g)];
+    let done = false;
+    try {
+      yield* this.stillParts(n);
+      done = true;
+    } finally {
+      if (!done) for (let picture of pictures(n)) picture?.remove(); // given up for a newer one (paint)
+    }
+    let old = pictures(this);
+    Object.assign(this, n);
+    for (let picture of old) picture?.remove();
+    this.paintedSize = width + "x" + height;
+  }
+
+  *stillParts(n) {
     let w = this.world;
     let base = this.horizon();
     let [X0, X1] = [-this.padX(), width + this.padX()];
-    yield* this.washSteps();
+    yield* this.washSteps(n);
+    // its own random numbers: the view keeps moving while this is painted, and may use p5's
+    let rnd = makeRandom((WORLD_SEED % 100000) + w.who * 29 + 5);
+    let rand = (a = 1, b) => (b === undefined ? rnd() * a : a + rnd() * (b - a));
 
     // firs and cedars along the far shore, where the map says there's forest. They and the clouds are far
     // away, so they're drawn in the fog.
     inkFade = FOG;
     let top = base - height * 0.14;
-    let g = (this.shore = createGraphics(X1 - X0, base - top + 10));
+    let g = (n.shore = createGraphics(X1 - X0, base - top + 10));
     g.pixelDensity(Math.min(1.5, window.devicePixelRatio || 1)); // far off in the fog: it needn't be Retina-sharp, and it's very wide
     g.translate(-X0, -top);
     g.strokeCap(ROUND);
     let [from, to] = this.span();
     let i = 0;
-    for (let x = from; x < to; x += 0.009 + random(0.014)) {
-      if (!w.forest(x) || random() < 0.35 - this.light * 0.25) continue;
+    for (let x = from; x < to; x += 0.009 + rand(0.014)) {
+      if (!w.forest(x) || rand() < 0.35 - this.light * 0.25) continue;
       let [px] = this.at([x, 0]);
-      let tall = height * random(0.04, 0.085);
+      let tall = height * rand(0.04, 0.085);
       let foot = base + 3;
       let half = tall * 0.24;
       let needles = [[px - half * 1.1, foot - tall * 0.12], [px + 1, foot - tall], [px + half * 1.15, foot - tall * 0.1]];
-      watercolour(g, needles, [56 + random(-10, 10), 112 + random(-14, 10), 92], { strength: this.light * 0.85, spread: 3, layers: 6, grain: 0.3, seed: 40 + i });
+      watercolour(g, needles, [56 + rand(-10, 10), 112 + rand(-14, 10), 92], { strength: this.light * 0.85, spread: 3, layers: 6, grain: 0.3, seed: 40 + i });
       penLine(px, foot, px, foot - tall, 2, 2, i, g);
-      for (let n = 1; n <= 4; n++) {
-        let y = foot - tall * (1 - n * 0.21);
-        let wid = (half * n) / 4;
-        penLine(px - wid, y + wid * 0.45, px, y - wid * 0.2, 1.8, 2, i + n, g); // the branches hang down a little
-        penLine(px, y - wid * 0.2, px + wid, y + wid * 0.45, 1.8, 2, i + n + 5, g);
+      for (let b = 1; b <= 4; b++) {
+        let y = foot - tall * (1 - b * 0.21);
+        let wid = (half * b) / 4;
+        penLine(px - wid, y + wid * 0.45, px, y - wid * 0.2, 1.8, 2, i + b, g); // the branches hang down a little
+        penLine(px, y - wid * 0.2, px + wid, y + wid * 0.45, 1.8, 2, i + b + 5, g);
       }
       i++;
       if (i % 40 === 0) {
@@ -375,9 +399,9 @@ class Landscape {
     }
 
     // the clouds, each its own shape
-    this.cloudPictures = [];
+    n.cloudPictures = [];
     for (let [k, cloud] of w.clouds.entries()) {
-      this.cloudPictures.push(this.drawCloud(cloud, k));
+      n.cloudPictures.push(this.drawCloud(cloud, k));
       if (k % 4 === 3) {
         inkFade = 1;
         yield;
@@ -385,24 +409,25 @@ class Landscape {
       }
     }
     // and the layers above and below them: thin high streaks, and low banks across the mountains
-    yield* this.highSteps(X0, X1);
-    yield* this.lowSteps(X0, X1);
+    yield* this.highSteps(n, X0, X1);
+    yield* this.lowSteps(n, X0, X1);
     inkFade = 1;
 
     // tufts of grass, all the way round: the colour is still, and the blades move in showFore()
     let low = height * 0.74;
-    g = this.still = createGraphics(X1 - X0, height - low);
+    g = n.still = createGraphics(X1 - X0, height - low);
     g.pixelDensity(1); // only soft paint, all the way round: on a Retina screen, 2x would be four times the memory for no difference
     g.translate(-X0, -low);
     g.strokeCap(ROUND);
-    this.tufts = [];
+    n.tufts = [];
     for (let k = 0; k < (X1 - X0) / 34; k++) {
-      let x = random(X0 + 14, X1 - 14);
-      let y = random(height * 0.79, height - 10);
+      let x = rand(X0 + 14, X1 - 14);
+      let y = rand(height * 0.79, height - 10);
+      let [tw, th] = [rand(34, 70), rand(6, 12)];
+      let blades = [-5, -1, 3, 7].map((lean) => [lean, rand(9, 17)]);
       if (abs(x - sitter.x()) < 185 * sitter.size()) continue;
-      let [tw, th] = [random(34, 70), random(6, 12)];
       watercolour(g, oval(x, y, tw / 2, th / 2, 16), [126, 178, 96], { strength: this.light * 0.6, spread: 5, layers: 7, seed: 80 + k });
-      this.tufts.push({ x, y, blades: [-5, -1, 3, 7].map((lean) => [lean, random(9, 17)]) });
+      n.tufts.push({ x, y, blades });
       if (k % 30 === 29 && this.light > 0) yield;
     }
 
@@ -410,7 +435,7 @@ class Landscape {
     // strong as the light is), so only a new person or a new window size grows new ones.
     let grownFor = w.who + " " + width + " " + height;
     if (this.grownFor === grownFor) return;
-    this.grownFor = grownFor;
+    n.grownFor = grownFor;
 
     // the trees close by: the trees of this kind of place (Tree.js), different every time, and more of
     // them round about, all the way out, for when you turn
@@ -437,10 +462,10 @@ class Landscape {
     spots.sort((a, b) => a.y - b.y); // the ones further back first
     // how wet the ground is along the meadow: a layer of noise that picks which trees grow where
     let soak = random(1000);
-    this.trees = spots.map(({ x, y, size, turn, under }) => makeTree(x, y, tall * size, turn, w.woods, noise(soak + x * 0.0016), under));
+    n.trees = spots.map(({ x, y, size, turn, under }) => makeTree(x, y, tall * size, turn, w.woods, noise(soak + x * 0.0016), under));
     // the ferns, moss, lilies, sedges and grasses (Plants.js), and everything near, drawn back to front
-    this.plants = growPlants(this.trees, w.woods, reach);
-    this.near = [...this.trees, ...this.plants].sort((a, b) => a.y - b.y);
+    n.plants = growPlants(n.trees, w.woods, reach);
+    n.near = [...n.trees, ...n.plants].sort((a, b) => a.y - b.y);
     // Their watercolour isn't painted all at once (there are dozens, all the way round): each is painted
     // when it first comes into sight, and the rest a few at a time while nothing else is happening.
   }
@@ -452,9 +477,9 @@ class Landscape {
     tree.painted = true;
   }
 
-  // a few more trees painted ahead of time, nearest to where you're looking first, for a few
-  // milliseconds a frame, so turning round never has to wait
-  paintAhead(budget = 6) {
+  // The trees' watercolour, a few milliseconds a frame, nearest to where you're looking first: when the
+  // colour first comes, it's brushed into the trees one by one, and the frames never stall for it.
+  paintAhead(budget = 8) {
     if (this.light <= 0) return;
     let start = performance.now();
     let [fx] = lookShift(DEPTH.fore);
@@ -516,12 +541,12 @@ class Landscape {
 
   // The high layer, furthest off: thin streaks of cirrus right across the sky, a cool wash with the sun
   // warm in the ones near it, and the fine hooked strokes of mares' tails. One wide picture, all round.
-  *highSteps(X0, X1) {
+  *highSteps(n, X0, X1) {
     let w = this.world;
     let rnd = makeRandom((WORLD_SEED % 100000) + w.who * 53 + 11);
-    let top = (this.highTop = -this.padY());
+    let top = (n.highTop = -this.padY());
     let bottom = this.horizon() - height * 0.3;
-    let g = (this.high = createGraphics(X1 - X0, bottom - top));
+    let g = (n.high = createGraphics(X1 - X0, bottom - top));
     g.pixelDensity(1); // soft, far off and very wide
     g.translate(-X0, -top);
     g.strokeCap(ROUND);
@@ -560,10 +585,10 @@ class Landscape {
   // The low layer, nearest of the clouds: long soft banks lying across the mountains' sides, in front of
   // them, so a range goes into cloud and out again. Paper, softened, so they hide what's behind them a
   // little; greyer along their base; the pen only along their tops, and broken.
-  *lowSteps(X0, X1) {
+  *lowSteps(n, X0, X1) {
     let w = this.world;
     let rnd = makeRandom((WORLD_SEED % 100000) + w.who * 97 + 23);
-    this.lowClouds = [];
+    n.lowClouds = [];
     let many = round((X1 - X0) / (this.wide() * 0.55));
     for (let k = 0; k < many; k++) {
       let long = this.wide() * (0.22 + rnd() * 0.24);
@@ -609,13 +634,46 @@ class Landscape {
       inkFade = FOG;
       let x = X0 + ((k + 0.2 + rnd() * 0.6) / many) * (X1 - X0);
       let y = this.horizon() - height * (0.04 + rnd() * 0.1) - (pad + deep); // its base lies above the water
-      this.lowClouds.push({ g, x: x - long / 2 - pad, y, pace: 0.0006 + rnd() * 0.0008, phase: rnd() * 6 });
+      n.lowClouds.push({ g, x: x - long / 2 - pad, y, pace: 0.0006 + rnd() * 0.0008, phase: rnd() * 6 });
       if (k % 2 === 1) {
         inkFade = 1;
         yield;
         inkFade = FOG;
       }
     }
+  }
+
+  // Someone's own drawing, floating as a cloud (Upload.js sends every third one up here): a big heaped
+  // cloud, painted like the others, with their picture painted onto it, drifting slowly with the clouds.
+  showDrawnClouds() {
+    let drawn = butterflies.filter((b) => b.entry.asCloud && b.ownPicture());
+    if (!drawn.length) return;
+    this.drawnPuffs ??= new Map();
+    let [sx, sy] = lookShift(DEPTH.clouds);
+    drawn.forEach((b, k) => {
+      let key = b.entry.id;
+      let puff = this.drawnPuffs.get(key);
+      if (!puff || puff.light !== this.light) {
+        puff?.g.remove();
+        let cloud = makeCloud(makeRandom(900 + k * 31), 0, 0);
+        puff = { g: this.drawCloud(cloud, 60 + k), light: this.light };
+        this.drawnPuffs.set(key, puff);
+      }
+      let w = min(320, this.wide() * 0.34);
+      let h = w * 0.45;
+      let [x] = this.at([0.14 + ((k * 0.37) % 0.78), 0]);
+      x += sx - w / 2 + (calm ? 0 : sin(frameCount * 0.0013 + k * 2.1) * this.wide() * 0.05);
+      let y = height * (0.02 + (k % 3) * 0.055) + sy;
+      if (x > width || x + w < 0 || y > height) return;
+      image(puff.g, x, y, w, h);
+      let d = h * 1.05;
+      let pen = drawingContext;
+      pen.save();
+      pen.globalCompositeOperation = "multiply"; // painted onto the cloud, like a glaze
+      pen.globalAlpha = 0.92;
+      pen.drawImage(b.ownPicture(), x + w / 2 - d / 2, y + h * 0.52 - d / 2, d, d);
+      pen.restore();
+    });
   }
 
   // the low banks, at their depth, drifting a little (called at the end of showBack)
@@ -829,6 +887,7 @@ class Landscape {
       }
       image(this.cloudPictures[i], cloud.x, cloud.y, cloud.w, cloud.h);
     }
+    this.showDrawnClouds();
 
     push();
     translate(bx, by);
@@ -908,7 +967,6 @@ class Landscape {
       }
       let half = thing.tall * (thing.sp.bush ? 1.2 : 0.6); // bushes are wider than they're tall
       if (thing.x + fx + half < 0 || thing.x + fx - half > width) continue;
-      this.ready(thing);
       groundShadow(thing.x + thing.tall * 0.04, thing.y + 2, thing.tall * (thing.sp.bush ? 0.9 : 0.32), thing.tall * 0.035, this.light);
       thing.show(this.light);
     }

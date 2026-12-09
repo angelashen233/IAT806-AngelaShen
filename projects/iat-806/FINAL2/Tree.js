@@ -197,7 +197,12 @@ function makeTree(x, y, tall, turn, forest, wet, under = false) {
     }
   }
   let sp = SPECIES[name];
-  let tree = sp.form === "broad" ? new Broadleaf(x, y, tall, turn, name) : new Conifer(x, y, tall, turn, name);
+  // True to scale with the person lying in the grass: B.C.'s cedars, firs, hemlocks and spruces grow 50 to
+  // 70 metres tall, so they tower right up out of the top of the view (look up to see their tops); the big
+  // broadleaf trees are tall too, though less so. The understory stays at the size it is.
+  let giant = under ? 1 : sp.form === "conifer" ? (sp.profile === "round" ? 1.6 : 2.1) : 1.3;
+  tall *= giant;
+  let tree = sp.form === "broad" ? new Broadleaf(x, y, tall, turn, name) : new Conifer(x, y, tall, turn, name, giant);
   tree.growMoss(wet);
   return tree;
 }
@@ -337,12 +342,14 @@ function crownProfile(kind, u) {
 
 // ===================================================================================================
 class Conifer extends Woody {
-  constructor(x, y, tall, turn, name) {
+  // giant: how much taller than it used to be drawn. An old giant is slim for its height, and its lower
+  // boughs have long since fallen, leaving a tall bare trunk.
+  constructor(x, y, tall, turn, name, giant = 1) {
     super(x, y, tall, turn, name);
     let sp = this.sp;
-    this.base = sp.base + random(-0.04, 0.04);
-    let many = floor(range(sp.boughs));
-    let wide = random(0.85, 1.15);
+    this.base = min(0.6, sp.base + (giant - 1) * 0.14 + random(-0.04, 0.04));
+    let many = floor(range(sp.boughs) * (1 + (giant - 1) * 0.4)); // and more boughs up its height
+    let wide = random(0.85, 1.15) / pow(giant, 0.75);
     this.boughs = [];
     for (let k = 0; k < many; k++) {
       for (let side of [-1, 1]) {
@@ -356,7 +363,7 @@ class Conifer extends Woody {
           rise: range(sp.rise),
           sag: range(sp.sag) * (0.6 + out * 1.6),
           lift: range(sp.lift),
-          hang: range(sp.hang) * (0.7 + out),
+          hang: (range(sp.hang) * (0.7 + out)) / sqrt(giant),
           light: random() < 0.45,
         };
         let n = (lo, hi) => floor(random(lo, hi));
@@ -379,6 +386,7 @@ class Conifer extends Woody {
     this.green = jitter(sp.green);
     this.light = jitter(sp.light);
     this.trunkTop = max(0.32, this.base + 0.06);
+    this.slim = 1 / pow(giant, 0.75);
   }
 
   contains(px, py) {
@@ -386,7 +394,7 @@ class Conifer extends Woody {
     if (up < 0 || up > 1) return false;
     if (up < this.base) return abs(px - this.x) < max(this.sp.trunk[1], 0.05) * this.tall;
     let u = (up - this.base) / (0.95 - this.base);
-    return abs(px - this.x) < (this.sp.wide * crownProfile(this.sp.profile, min(1, u)) + 0.1) * this.tall;
+    return abs(px - this.x) < (this.sp.wide * this.slim * crownProfile(this.sp.profile, min(1, u)) + 0.06) * this.tall;
   }
 
   trunk(still = false) {
@@ -515,8 +523,8 @@ class Conifer extends Woody {
       let spray = this.branch(b, true).spray;
       let colour = b.light ? this.light : this.green;
       let deep = t * b.hang * 0.45;
-      return washSprite(spray, colour, { strength: 0.72 + (k % 3) * 0.08, spread: t * 0.014, layers: 14, seed: seed + k + 1 }, null, [
-        [shadeOf(spray, deep, 0.8), darker(colour, 0.5), { strength: 0.55, spread: t * 0.01, layers: 9, clip: spray, seed: seed + k + 300 }],
+      return washSprite(spray, colour, { strength: 0.72 + (k % 3) * 0.08, spread: t * 0.014, layers: 11, seed: seed + k + 1 }, null, [
+        [shadeOf(spray, deep, 0.8), darker(colour, 0.5), { strength: 0.55, spread: t * 0.01, layers: 7, clip: spray, seed: seed + k + 300 }],
       ]);
     });
   }
@@ -699,8 +707,8 @@ class Broadleaf extends Woody {
       let outline = this.clumpOutline(c, true);
       let colour = this.sp.leaves[c.tint];
       let r = c.r * t;
-      return washSprite(outline, colour, { strength: 0.8, spread: t * 0.014, layers: 14, blooms: 1, seed: seed + k + 1 }, null, [
-        [shadeOf(outline, r * 0.38, 0.78), darker(colour, 0.52), { strength: 0.6, spread: t * 0.01, layers: 9, clip: outline, seed: seed + k + 400 }],
+      return washSprite(outline, colour, { strength: 0.8, spread: t * 0.014, layers: 11, blooms: 1, seed: seed + k + 1 }, null, [
+        [shadeOf(outline, r * 0.38, 0.78), darker(colour, 0.52), { strength: 0.6, spread: t * 0.01, layers: 7, clip: outline, seed: seed + k + 400 }],
       ]);
     });
   }

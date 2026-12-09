@@ -31,7 +31,7 @@ function watercolour(target, points, c, how = {}) {
   if (how.strength <= 0 || points.length < 3) return;
   let rnd = makeRandom(how.seed * 7919 + 17);
   let box = bounds(points, how.spread * 3 + how.wet * 2 + 4);
-  let { canvas, ctx, density } = sheet(box.w, box.h, how.density);
+  let { canvas, ctx, density, cw, ch } = scratchSheet(box.w, box.h, how.density);
   ctx.translate(-box.x, -box.y);
   ctx.lineJoin = "round";
   ctx.lineWidth = 1;
@@ -42,7 +42,7 @@ function watercolour(target, points, c, how = {}) {
   // Each layer is pushed about only until its edges are about 2 pixels long: finer than that can't be seen,
   // and it was most of the time spent painting (a tree's leaves had edges a fifth of a pixel long).
   let step = Math.max(how.spread, 3);
-  let fine = Math.max(1, Math.min(3, Math.ceil(Math.log2(step / 8))));
+  let fine = Math.max(1, Math.min(3, Math.ceil(Math.log2(step / 16))));
   let start = deform(resample(points, step).map(([x, y]) => [x, y, 0.25 + rnd() * 0.4]), 1, rnd);
   let thin = Math.min(0.22, 2.4 / how.layers);
   for (let pass = 0; pass < 3; pass++) {
@@ -89,8 +89,28 @@ function watercolour(target, points, c, how = {}) {
   pen.globalCompositeOperation = how.mix;
   pen.globalAlpha *= how.strength; // painted at full strength, then let through as much as there is
   if (how.wet) pen.filter = `blur(${how.wet * density}px)`;
-  pen.drawImage(canvas, box.x, box.y, box.w, box.h);
+  pen.drawImage(canvas, 0, 0, cw, ch, box.x, box.y, box.w, box.h);
   pen.restore();
+}
+
+// The wash is painted on a scratch sheet first, then laid down. It's the same sheet every time, made
+// bigger when it has to be: making a new one for every wash was a good part of the time painting took.
+let scratch = null;
+function scratchSheet(w, h, density = Math.min(1.5, window.devicePixelRatio || 1)) {
+  let cw = Math.max(1, Math.ceil(w * density));
+  let ch = Math.max(1, Math.ceil(h * density));
+  scratch ??= document.createElement("canvas");
+  if (scratch.width < cw || scratch.height < ch) {
+    scratch.width = Math.max(scratch.width, cw);
+    scratch.height = Math.max(scratch.height, ch);
+  }
+  let ctx = scratch.getContext("2d");
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+  ctx.clearRect(0, 0, cw, ch);
+  ctx.scale(density, density);
+  return { canvas: scratch, ctx, density, cw, ch };
 }
 
 // A wash on a little picture of its own, to move about with what it belongs to.
@@ -181,7 +201,8 @@ function oval(x, y, rx, ry = rx, many = 24) {
 
 function trace(pen, points) {
   pen.beginPath();
-  points.forEach(([x, y], i) => (i ? pen.lineTo(x, y) : pen.moveTo(x, y)));
+  pen.moveTo(points[0][0], points[0][1]);
+  for (let i = 1; i < points.length; i++) pen.lineTo(points[i][0], points[i][1]);
   pen.closePath();
 }
 
@@ -253,18 +274,32 @@ function makeRandom(seed) {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  // two at a time (Box-Muller gives a pair), so half as many logs and square roots
-  let spare = null;
-  next.gauss = () => {
-    if (spare !== null) {
-      let g = spare;
-      spare = null;
-      return g;
-    }
-    let r = Math.sqrt(-2 * Math.log(1 - next()));
-    let a = 2 * Math.PI * next();
-    spare = r * Math.sin(a);
-    return r * Math.cos(a);
-  };
+  // bell-curve numbers, read from a table made once, starting somewhere of this seed's own: painting asks
+  // for millions of them, and working each out was a third of the time it took
+  let k = Math.floor(next() * GAUSS.length);
+  next.gauss = () => GAUSS[(k = (k + 1) & (GAUSS.length - 1))];
   return next;
+}
+
+const GAUSS = (() => {
+  let rnd = makeRandomPlain(4242);
+  let table = new Float32Array(1 << 15);
+  for (let i = 0; i < table.length; i += 2) {
+    let r = Math.sqrt(-2 * Math.log(1 - rnd()));
+    let a = 2 * Math.PI * rnd();
+    table[i] = r * Math.cos(a);
+    table[i + 1] = r * Math.sin(a);
+  }
+  return table;
+})();
+
+function makeRandomPlain(seed) {
+  let s = seed >>> 0 || 1;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 }

@@ -104,13 +104,42 @@ function blade(x, y, long, angle, bend, wide) {
   for (let p of side(1)) vertex(...p);
   for (let p of side(-1).reverse()) vertex(...p);
   endShape(CLOSE);
+  shadeHalf([...spine, ...side(-1).reverse()]);
 }
 
-// a soft shadow on the ground under something, so it sits in the meadow
-function groundShadow(x, y, wide, deep, light) {
+// The shaded half of a leaf, a petal or a blade: a cool, see-through glaze down one side of its midrib, so
+// it looks folded and lit from one side, not cut out of paper.
+function shadeHalf(points) {
+  push();
   noStroke();
-  fill(70, 90, 60, 18 + 30 * light);
-  ellipse(x, y, wide, deep);
+  fill(18, 44, 28, 52);
+  beginShape();
+  for (let p of points) vertex(...p);
+  endShape(CLOSE);
+  pop();
+}
+
+// the pen round a plant: dark green once there's colour, softer than the ink; black ink before
+function plantEdge(light) {
+  return [lerp(INK[0], 34, light), lerp(INK[1], 60, light), lerp(INK[2], 36, light), 255 - 70 * light];
+}
+
+// a soft shadow on the ground under something, so it sits in the meadow: darkest right under it
+function groundShadow(x, y, wide, deep, light) {
+  let pen = drawingContext;
+  pen.save();
+  pen.translate(x, y);
+  pen.scale(1, deep / wide);
+  let g = pen.createRadialGradient(0, 0, 0, 0, 0, wide * 0.55);
+  let a = (0.14 + 0.24 * light).toFixed(3);
+  g.addColorStop(0, `rgba(40,60,36,${a})`);
+  g.addColorStop(0.55, `rgba(50,72,44,${(a * 0.55).toFixed(3)})`);
+  g.addColorStop(1, "rgba(60,80,50,0)");
+  pen.fillStyle = g;
+  pen.beginPath();
+  pen.arc(0, 0, wide * 0.55, 0, Math.PI * 2);
+  pen.fill();
+  pen.restore();
 }
 
 function polyline(points) {
@@ -123,6 +152,7 @@ function polyline(points) {
 function leafShape(x, y, long, wide, angle) {
   let [ux, uy] = [sin(angle), -cos(angle)];
   let [vx, vy] = [-uy, ux];
+  let half = [];
   beginShape();
   for (let i = 0; i <= 10; i++) {
     let t = i / 10;
@@ -133,8 +163,12 @@ function leafShape(x, y, long, wide, angle) {
     let t = i / 10;
     let w = sin(t * PI) * wide * (1 - t * 0.3);
     vertex(x + ux * long * t - vx * w, y + uy * long * t - vy * w);
+    half.push([x + ux * long * t - vx * w, y + uy * long * t - vy * w]);
   }
   endShape(CLOSE);
+  // the shaded half, from the tip back down the midrib
+  for (let i = 0; i <= 10; i++) half.push([x + ux * long * (i / 10), y + uy * long * (i / 10)]);
+  shadeHalf(half);
 }
 
 class Plant {
@@ -181,9 +215,10 @@ class Plant {
     scale(this.s * this.turn, this.s);
     strokeCap(ROUND);
     strokeJoin(ROUND);
+    let edge = plantEdge(light);
     let ink = (w) => {
-      stroke(...INK);
-      strokeWeight(w);
+      stroke(...edge);
+      strokeWeight(w * (1 - 0.2 * light));
     };
     let green = plantTint([78 + r[0] * 30, 126 + r[1] * 26, 70], light);
     let pale = plantTint([140, 156, 86], light);
@@ -222,7 +257,7 @@ class Plant {
           vertex(cos(a) * 16 * bump, sin(a) * 8 * bump);
         }
         endShape(CLOSE);
-        stroke(...INK);
+        stroke(...edge);
         strokeWeight(1.6);
         for (let i = 0; i < 9; i++) point((r[i] - 0.5) * 24, -r[(i + 9) % 24] * 6 - 1);
         break;
@@ -350,7 +385,7 @@ class Plant {
               leafShape(fx, fy + 2, 11, 2.6, PI + a);
             }
             if (this.name === "Columbia lily") {
-              stroke(...INK);
+              stroke(...edge);
               strokeWeight(1.5);
               for (let p = 0; p < 4; p++) point(fx - 4 + p * 2.6, fy + 6 + (p % 2) * 2);
             }
