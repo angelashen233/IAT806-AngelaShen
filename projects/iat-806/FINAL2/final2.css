@@ -6,13 +6,13 @@
 
 /* plain paper, black pen and handwriting, like my sketch */
 body {
-  font-family: "Kalam", "Segoe Print", cursive;
+  font-family: "Kalam", "Segoe Print", "Chalkboard SE", "Bradley Hand", cursive;
 }
 
 h1,
 h2,
 summary {
-  font-family: "Covered By Your Grace", "Segoe Print", cursive;
+  font-family: "Covered By Your Grace", "Segoe Print", "Chalkboard SE", "Bradley Hand", cursive;
   font-weight: 400;
 }
 
@@ -33,6 +33,14 @@ body::after {
   z-index: 10;
   mix-blend-mode: multiply;
   pointer-events: none;
+  transform: translateZ(0); /* its own layer on the graphics card, so Safari doesn't repaint it with every frame of the view */
+}
+
+/* A two-finger swipe sideways on a MacBook's trackpad turns the view (sketch.js, mouseWheel): it mustn't also
+   send the browser back a page. */
+html,
+body {
+  overscroll-behavior-x: none;
 }
 
 /* only the big writing: small words need to stay easy to read */
@@ -137,7 +145,7 @@ body.close #sketch-holder canvas {
   left: 6%;
   right: 6%;
   margin: 0;
-  font-family: "Covered By Your Grace", "Segoe Print", cursive;
+  font-family: "Covered By Your Grace", "Segoe Print", "Chalkboard SE", "Bradley Hand", cursive;
   font-size: clamp(2rem, 4.6vw, 3.6rem);
   line-height: 1.1;
   text-align: center;
@@ -251,7 +259,7 @@ main button:disabled {
 
 #says,
 #practice-says {
-  font-family: "Covered By Your Grace", "Segoe Print", cursive;
+  font-family: "Covered By Your Grace", "Segoe Print", "Chalkboard SE", "Bradley Hand", cursive;
   font-weight: 400;
 }
 
@@ -661,7 +669,7 @@ body.intro #form {
 
 #leaf h3 {
   margin: 4px 0 6px;
-  font-family: "Covered By Your Grace", "Segoe Print", cursive;
+  font-family: "Covered By Your Grace", "Segoe Print", "Chalkboard SE", "Bradley Hand", cursive;
   font-size: 1.6rem;
   font-weight: 400;
 }
@@ -707,7 +715,7 @@ body.intro #form {
 }
 
 #cone-hint {
-  font-family: "Covered By Your Grace", "Segoe Print", cursive;
+  font-family: "Covered By Your Grace", "Segoe Print", "Chalkboard SE", "Bradley Hand", cursive;
   font-size: 1.5rem;
   line-height: 1.15;
 }
@@ -1185,7 +1193,7 @@ main #passage-text button.line:focus-visible {
 }
 
 #references summary {
-  font-family: "Kalam", "Segoe Print", cursive;
+  font-family: "Kalam", "Segoe Print", "Chalkboard SE", "Bradley Hand", cursive;
   font-size: 0.78rem;
   cursor: pointer;
 }
@@ -1204,7 +1212,7 @@ main #passage-text button.line:focus-visible {
 /* --- their diary: a small book left on the bench (Diary.js) ---------------- */
 
 #diary-count {
-  font-family: "Kalam", "Segoe Print", cursive;
+  font-family: "Kalam", "Segoe Print", "Chalkboard SE", "Bradley Hand", cursive;
   color: #5c5c62;
 }
 

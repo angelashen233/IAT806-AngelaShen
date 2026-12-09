@@ -39,12 +39,16 @@ function watercolour(target, points, c, how = {}) {
 
   // the shape is painted in three passes. Each pass wanders from the same start, and each thin layer
   // wanders a little more from its pass.
-  let start = deform(resample(points, how.spread).map(([x, y]) => [x, y, 0.25 + rnd() * 0.4]), 1, rnd);
+  // Each layer is pushed about only until its edges are about 2 pixels long: finer than that can't be seen,
+  // and it was most of the time spent painting (a tree's leaves had edges a fifth of a pixel long).
+  let step = Math.max(how.spread, 3);
+  let fine = Math.max(1, Math.min(3, Math.ceil(Math.log2(step / 8))));
+  let start = deform(resample(points, step).map(([x, y]) => [x, y, 0.25 + rnd() * 0.4]), 1, rnd);
   let thin = Math.min(0.22, 2.4 / how.layers);
   for (let pass = 0; pass < 3; pass++) {
     let base = deform(start, 1, rnd);
     for (let i = 0; i < how.layers / 3; i++) {
-      trace(ctx, deform(base, 3, rnd));
+      trace(ctx, deform(base, fine, rnd));
       ctx.globalAlpha = thin;
       ctx.fill();
       ctx.globalAlpha = thin * 0.9; // the drying edge
@@ -91,7 +95,8 @@ function watercolour(target, points, c, how = {}) {
 
 // A wash on a little picture of its own, to move about with what it belongs to.
 // under: a flat colour painted first, cut exactly to the shape (paper, so the lines behind don't show).
-function washSprite(points, c, how = {}, under = null) {
+// more: other washes glazed over it on the same picture, [points, colour, how] each: its shadows.
+function washSprite(points, c, how = {}, under = null, more = []) {
   if (!under && (how.strength ?? WASH.strength) <= 0) return null; // nothing to paint: no picture at all
   let box = bounds(points, (how.spread ?? WASH.spread) * 3 + (how.wet || 0) * 2 + 4);
   let picture = sheet(box.w, box.h);
@@ -102,21 +107,34 @@ function washSprite(points, c, how = {}, under = null) {
     picture.ctx.fill();
   }
   watercolour(picture.ctx, points, c, how);
+  for (let [p, c2, how2] of more) watercolour(picture.ctx, p, c2, how2);
   return { ...picture, ...box };
 }
 
+// the side of a shape out of the sun, for its shadow: the shape moved down and in a little
+function shadeOf(points, down, shrink = 0.85) {
+  let cx = points.reduce((s, p) => s + p[0], 0) / points.length;
+  let cy = points.reduce((s, p) => s + p[1], 0) / points.length;
+  return points.map(([x, y]) => [cx + (x - cx) * shrink + down * 0.25, cy + (y - cy) * shrink + down]);
+}
+
+const darker = (c, k = 0.6) => c.map((part) => part * k);
+
 // draws a sprite on the canvas (with p5's translate, scale and rotate), moved by dx and dy
-function showSprite(sprite, dx = 0, dy = 0, mix = "source-over") {
-  if (!sprite) return;
+// alpha: how much of it shows (a tree's paint is painted once, full, and shown as strong as the light is)
+function showSprite(sprite, dx = 0, dy = 0, mix = "source-over", alpha = 1) {
+  if (!sprite || alpha <= 0) return;
   let pen = drawingContext;
   pen.save();
   pen.globalCompositeOperation = mix;
+  pen.globalAlpha *= alpha;
   pen.drawImage(sprite.canvas, sprite.x + dx, sprite.y + dy, sprite.w, sprite.h);
   pen.restore();
 }
 
-// a sheet of paper to paint on, off the screen. Sharp on high-density screens.
-function sheet(w, h, density = Math.min(2, window.devicePixelRatio || 1)) {
+// A sheet of paper to paint on, off the screen. On a Retina screen (a MacBook's) it's 1.5x, not 2x: watercolour
+// is soft anyway, and there are hundreds of these, so it's about half the memory and paints faster.
+function sheet(w, h, density = Math.min(1.5, window.devicePixelRatio || 1)) {
   let canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.ceil(w * density));
   canvas.height = Math.max(1, Math.ceil(h * density));
@@ -132,13 +150,15 @@ function sheet(w, h, density = Math.min(2, window.devicePixelRatio || 1)) {
 // the new points may wander a bit less than the ones they came from.
 function deform(points, depth, rnd) {
   for (let d = 0; d < depth; d++) {
-    let out = [];
-    points.forEach((a, i) => {
-      let b = points[(i + 1) % points.length];
-      let len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      let v = (a[2] + b[2]) / 2;
-      out.push(a, [(a[0] + b[0]) / 2 + rnd.gauss() * len * v, (a[1] + b[1]) / 2 + rnd.gauss() * len * v, v * (0.6 + rnd() * 0.5)]);
-    });
+    let n = points.length;
+    let out = new Array(n * 2);
+    for (let i = 0; i < n; i++) {
+      let a = points[i];
+      let b = points[i + 1 === n ? 0 : i + 1];
+      let wander = Math.hypot(b[0] - a[0], b[1] - a[1]) * (a[2] + b[2]) * 0.5;
+      out[i * 2] = a;
+      out[i * 2 + 1] = [(a[0] + b[0]) / 2 + rnd.gauss() * wander, (a[1] + b[1]) / 2 + rnd.gauss() * wander, (a[2] + b[2]) * 0.5 * (0.6 + rnd() * 0.5)];
+    }
     points = out;
   }
   return points;
@@ -233,6 +253,18 @@ function makeRandom(seed) {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  next.gauss = () => Math.sqrt(-2 * Math.log(1 - next())) * Math.cos(2 * Math.PI * next());
+  // two at a time (Box-Muller gives a pair), so half as many logs and square roots
+  let spare = null;
+  next.gauss = () => {
+    if (spare !== null) {
+      let g = spare;
+      spare = null;
+      return g;
+    }
+    let r = Math.sqrt(-2 * Math.log(1 - next()));
+    let a = 2 * Math.PI * next();
+    spare = r * Math.sin(a);
+    return r * Math.cos(a);
+  };
   return next;
 }

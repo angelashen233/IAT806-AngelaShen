@@ -498,12 +498,27 @@ class Conifer extends Woody {
     return shape ? shape.map(([o, u]) => this.at(o, u, still)) : null;
   }
 
-  paint(light) {
+  // Painted once, at full strength, and shown as strong as the light is (show), so an answer never has to
+  // paint it again. The light comes from the left: the trunk's right side is in shadow, and every bough
+  // has a darker underside, so the tree looks round, not flat.
+  paint() {
     let seed = round(this.x);
-    this.trunkPaint = washSprite(this.trunk(true), this.sp.bark, { strength: light * 0.75, spread: 3, layers: 16, seed });
-    this.sprayPaint = this.boughs.map((b, k) =>
-      washSprite(this.branch(b, true).spray, b.light ? this.light : this.green, { strength: light * (0.72 + (k % 3) * 0.08), spread: this.tall * 0.014, layers: 18, seed: seed + k + 1 }),
-    );
+    let t = this.tall;
+    let trunk = this.trunk(true);
+    let [w, flare] = this.sp.trunk;
+    let top = this.trunkTop;
+    let shadowSide = [[0, top], [w * 0.48, top], [w * 0.72, top * 0.45], [w * 1.1, 0.035], [flare, 0], [0, 0]].map(([o, u]) => this.at(o * this.turn, u, true));
+    this.trunkPaint = washSprite(trunk, this.sp.bark, { strength: 0.75, spread: 3, layers: 12, seed }, null, [
+      [shadowSide, darker(this.sp.bark, 0.55), { strength: 0.6, spread: 2, layers: 9, seed: seed + 500 }],
+    ]);
+    this.sprayPaint = this.boughs.map((b, k) => {
+      let spray = this.branch(b, true).spray;
+      let colour = b.light ? this.light : this.green;
+      let deep = t * b.hang * 0.45;
+      return washSprite(spray, colour, { strength: 0.72 + (k % 3) * 0.08, spread: t * 0.014, layers: 14, seed: seed + k + 1 }, null, [
+        [shadeOf(spray, deep, 0.8), darker(colour, 0.5), { strength: 0.55, spread: t * 0.01, layers: 9, clip: spray, seed: seed + k + 300 }],
+      ]);
+    });
   }
 
   barkMarks(thick) {
@@ -539,7 +554,7 @@ class Conifer extends Woody {
     fill(...PAPER);
     let trunk = this.trunk();
     landscape.shape(trunk);
-    showSprite(this.trunkPaint, this.bend(0.15), 0, "multiply");
+    showSprite(this.trunkPaint, this.bend(0.15), 0, "multiply", light);
     for (let [a, b] of [[0, 1], [1, 2], [2, 3], [7, 6], [6, 5], [5, 4]]) penLine(...trunk[a], ...trunk[b], thick, 3, a);
     penLine(...this.at(0, this.trunkTop), ...this.at(0, this.sp.leader === "flat" ? 0.86 : 0.9), thick * 0.9, 3, 7);
     this.barkMarks(thick);
@@ -552,7 +567,7 @@ class Conifer extends Woody {
       noStroke();
       fill(...PAPER);
       landscape.shape(spray.map((p) => move(p)));
-      showSprite(this.sprayPaint[k], this.bend(b.up) + flutter, 0, "multiply");
+      showSprite(this.sprayPaint?.[k], this.bend(b.up) + flutter, 0, "multiply", light);
       stroke(...INK);
       noFill();
       // the bough: thick at the trunk, thin at the tip
@@ -666,11 +681,28 @@ class Broadleaf extends Woody {
     return points;
   }
 
-  paint(light) {
+  // Painted once, at full strength (see Conifer's). Each clump of leaves has a shaded underside, and the
+  // inside of the crown is dark, so you see into the tree between the clumps, past the branches.
+  paint() {
     let seed = round(this.x);
-    this.clumpPaint = this.clumps.map((c, k) =>
-      washSprite(this.clumpOutline(c, true), this.sp.leaves[c.tint], { strength: light * 0.8, spread: this.tall * 0.014, layers: 18, blooms: 1, seed: seed + k + 1 }),
-    );
+    let t = this.tall;
+    let deep = darker(this.sp.leaves[0], 0.45);
+    if (this.clumps.length > 2) {
+      let middles = this.clumps.flatMap((c) => {
+        let [cx, cy] = this.at(c.out, c.up, true);
+        let r = c.r * t * 0.6;
+        return [[cx - r, cy], [cx + r, cy], [cx, cy - r], [cx, cy + r * 0.8]];
+      });
+      this.crownPaint = washSprite(hull(middles), deep, { strength: 0.5, spread: t * 0.02, layers: 10, wet: 3, seed: seed + 900 });
+    }
+    this.clumpPaint = this.clumps.map((c, k) => {
+      let outline = this.clumpOutline(c, true);
+      let colour = this.sp.leaves[c.tint];
+      let r = c.r * t;
+      return washSprite(outline, colour, { strength: 0.8, spread: t * 0.014, layers: 14, blooms: 1, seed: seed + k + 1 }, null, [
+        [shadeOf(outline, r * 0.38, 0.78), darker(colour, 0.52), { strength: 0.6, spread: t * 0.01, layers: 9, clip: outline, seed: seed + k + 400 }],
+      ]);
+    });
   }
 
   // the bark, the way each one looks: a birch's dark marks, an aspen's "eyes", an arbutus peeling red
@@ -717,6 +749,7 @@ class Broadleaf extends Woody {
     let t = this.tall;
     let thick = max(2, t * 0.009);
     let paths = this.limbs.map((limb) => ({ ...limb, at: limb.points.map(([o, u]) => this.at(o, u)) }));
+    showSprite(this.crownPaint, this.bend(0.7), 0, "multiply", light); // the shade inside the crown, behind the limbs
     strokeCap(ROUND);
     strokeJoin(ROUND);
     noFill();
@@ -751,14 +784,11 @@ class Broadleaf extends Woody {
       noStroke();
       fill(...PAPER);
       landscape.shape(outline);
-      showSprite(this.clumpPaint[k], this.bend(c.up) + flutter, 0, "multiply");
-      // its underside, out of the sun, is darker, so it looks round
+      showSprite(this.clumpPaint?.[k], this.bend(c.up) + flutter, 0, "multiply", light); // (its shaded underside is in the paint)
       let [cx, cy] = this.at(c.out, c.up);
       let r = c.r * t;
       noStroke();
-      fill(30, 52, 34, 22 + 36 * light);
-      ellipse(cx + flutter, cy + r * 0.32, r * 1.35, r * 0.62);
-      fill(255, 250, 220, 40 * light); // and a little light along its top
+      fill(255, 250, 220, 46 * light); // a little sunlight along its top
       ellipse(cx + flutter - r * 0.15, cy - r * 0.38, r * 0.9, r * 0.32);
       stroke(...INK);
       strokeWeight(thick * 0.6);

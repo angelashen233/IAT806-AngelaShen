@@ -220,6 +220,7 @@ function setup() {
     press ={ x: mouseX, y: mouseY, yaw: cam.toYaw, pitch: cam.toPitch, dragged: false };
   });
   frameRate(60);
+  pixelDensity(Math.min(2, window.devicePixelRatio || 1)); // sharp ink on a Retina screen, while it can keep up (tuneDensity)
 
   landscape = new Landscape();
   sitter = new Sitter();
@@ -304,6 +305,32 @@ function mouseReleased() {
 
 let lastPointer = null;
 
+// A Retina screen (a MacBook's) has four times the pixels to draw. If this computer can't keep the view
+// smooth (most of three seconds' frames slower than 40 a second), the view is drawn a little less sharp:
+// 2x, then 1.5x, then 1x. It only ever steps down, so it doesn't flicker back and forth.
+let frameSamples = 0;
+let slowFrames = 0;
+let sampledFor = 0; // milliseconds
+function tuneDensity() {
+  if (document.hidden || pixelDensity() <= 1 || deltaTime > 500) return; // (a pause isn't slowness)
+  frameSamples += 1;
+  sampledFor += deltaTime;
+  if (deltaTime > 1000 / 40) slowFrames += 1;
+  if (sampledFor < 3000) return;
+  if (slowFrames / frameSamples > 0.5) pixelDensity(max(1, pixelDensity() - 0.5));
+  frameSamples = slowFrames = sampledFor = 0;
+}
+
+// Two fingers sideways on a trackpad (or Shift and the scroll wheel) turn the view, and going round the
+// join works the same way. Up and down still scroll the page.
+function mouseWheel(event) {
+  let onView = mouseX >= 0 && mouseX <= width && mouseY >= 0 && mouseY <= height;
+  if (!onView || document.body.classList.contains("intro") || landscape.job) return;
+  if (abs(event.deltaX) <= abs(event.deltaY)) return;
+  look(event.deltaX / panX(), 0);
+  return false;
+}
+
 function draw() {
   // while the view is still being painted, keep painting it, and leave the last picture up meanwhile
   if (!landscape.work(document.body.classList.contains("intro") ? 30 : 12)) return;
@@ -340,7 +367,8 @@ function draw() {
   pop();
   landscape.showGrain();
   showTurning(); // the mist where the meadow joins round
-  landscape.paintAhead(); // the trees out of sight get their watercolour a few at a time (Landscape.js)
+  landscape.paintAhead();
+  tuneDensity(); // the trees out of sight get their watercolour a few at a time (Landscape.js)
 
   // the music follows them, and where you're looking (Music.js)
   window.Music?.update({
@@ -642,7 +670,9 @@ function setUpPage() {
   el("inspires").addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
       event.preventDefault();
-      el("form").requestSubmit();
+      let form = el("form");
+      if (form.requestSubmit) form.requestSubmit();
+      else form.dispatchEvent(new Event("submit", { cancelable: true })); // Safari before 16
     }
   });
   showChips();
