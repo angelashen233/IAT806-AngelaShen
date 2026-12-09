@@ -52,7 +52,7 @@ function skyNote(text) {
 function showSkyWord() {
   if (!skyWord || !skyWord.word) return;
   let cloud = landscape.clouds()[skyWord.cloud];
-  let to = fromScreen(cloud.x + cloud.w / 2, cloud.y + cloud.h * 0.6); // the clouds are on the screen; the word is drawn with the near things
+  let to = fromScreen(...walked(DEPTH.clouds, cloud.x + cloud.w / 2, cloud.y + cloud.h * 0.6)); // the clouds are on the screen; the word is drawn with the near things
   let t = constrain((frameCount - skyWord.start) / 110, 0, 1);
   let ease = t * t * (3 - 2 * t);
   let x = lerp(skyWord.from[0], to[0], ease) + sin(t * 10) * 14 * (1 - t);
@@ -69,12 +69,52 @@ function showSkyWord() {
 
 // px and py are with the near things; the clouds are on the screen
 function cloudAt(px, py) {
-  [px, py] = toScreen(px, py);
+  [px, py] = walked(DEPTH.clouds, ...toScreen(px, py), true);
   return landscape.clouds().findIndex((c) => px > c.x && px < c.x + c.w && py > c.y - 6 && py < c.y + c.h + 6);
+}
+
+// Four of the clouds, the ones nearest straight ahead, each hold one of the reasons a person can come to
+// feel like this: click one to read it. (Their short names are written faintly in them: Landscape.js.)
+const CLOUD_REASONS = [
+  {
+    name: "tunnel vision",
+    title: "Tunnel vision from acute distress (\"psychache\")",
+    text: "Intense emotional pain, grief, shame, or burnout narrows a person's thinking so much that they lose the ability to imagine future relief or problem-solve, making permanent choices feel like the only escape from temporary pain.",
+  },
+  {
+    name: "trapped",
+    title: "Feeling trapped or hopeless",
+    text: "When someone believes their situation, such as relationship loss, financial strain, family pressure, or ongoing trauma, will never improve, hopelessness takes over.",
+  },
+  {
+    name: "a burden",
+    title: "Perceived burdensomeness and isolation",
+    text: "People struggling deeply often convince themselves that they are a burden to the people they love, or that nobody truly understands what they are carrying.",
+  },
+  {
+    name: "exhausted",
+    title: "Underlying mental health conditions or exhaustion",
+    text: "Depression, severe anxiety, PTSD, sleep deprivation, and sudden emotional shocks alter brain chemistry and stress regulation, making everyday coping mechanisms feel completely depleted.",
+  },
+];
+
+// which reason a cloud holds, if it holds one (by the cloud's number in its world)
+function cloudReason(i) {
+  let clouds = landscape.world?.clouds;
+  if (!clouds) return null;
+  let front = clouds.map((c, k) => k).sort((a, b) => abs(clouds[a].x - 0.5) - abs(clouds[b].x - 0.5));
+  let at = front.indexOf(i);
+  return at >= 0 && at < CLOUD_REASONS.length ? CLOUD_REASONS[at] : null;
 }
 
 function openCloud(i) {
   let cloud = landscape.clouds()[i];
+  let reason = cloudReason(i);
+  if (reason && skyWord?.cloud !== i) {
+    skyNote("");
+    let [x, y] = walked(DEPTH.clouds, cloud.x + cloud.w / 2, cloud.y + cloud.h + 8);
+    return openReason(reason, x, y);
+  }
   if (!skyWord || skyWord.cloud !== i) {
     // no word up there yet: the newest leaf's word goes to this cloud
     let settled = butterflies.filter((b) => b.doing === "home");
@@ -200,6 +240,7 @@ function showCone(s, lit = false) {
 function showWoods(lit) {
   showDiaryBook(lit === "diary");
   showJournalRose(lit === "journal");
+  showSnags(lit === "snags"); // the dead trees and their notebook, far to the right (Journal.js)
   showSquirrel();
   if (cone) {
     push();
@@ -242,6 +283,7 @@ function setUpWoods() {
 function woodsAt(px, py) {
   if (diaryBookAt(px, py)) return { kind: "diary" }; // the little book by the bench (Diary.js)
   if (journalRoseAt(px, py)) return { kind: "journal" }; // the journal under the purple rose (Journal.js)
+  if (snagBookAt(px, py)) return { kind: "snags" }; // the notebook under the dead trees (Journal.js)
   if (coneAt(px, py)) return { kind: "cone" };
   let leaf = leafAt(px, py);
   if (leaf) return { kind: "leaf", leaf };
@@ -261,6 +303,7 @@ function clickWoods(found) {
   if (!found) return;
   if (found.kind === "diary") openDiary(true);
   if (found.kind === "journal") openJournal(true);
+  if (found.kind === "snags") openJournal(true, "snags");
   if (found.kind === "cone") openCone();
   if (found.kind === "leaf") sendWordUp(found.leaf);
   if (found.kind === "cloud") openCloud(found.cloud);

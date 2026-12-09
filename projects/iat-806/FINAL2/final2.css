@@ -657,6 +657,40 @@ main button#keep-view {
   cursor: pointer;
 }
 
+/* a reason, from a cloud (Research.js, openReason): the research's own headings don't apply */
+#leaf.reason .research-only {
+  display: none;
+}
+
+/* walking forward and back (sketch.js): just above "Keep this view" */
+#walking {
+  position: absolute;
+  z-index: 3;
+  left: 10px;
+  bottom: 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#walking button {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font: inherit;
+  font-size: 1.3rem;
+  line-height: 1;
+  color: #101014;
+  background: #fdfdfb;
+  border: 2px solid #101014;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+body.intro #walking {
+  display: none;
+}
+
 .carrier.keep {
   width: min(22rem, 80%);
 }
@@ -1490,6 +1524,21 @@ main #passage-text button.line:focus-visible {
 #journal-text p {
   margin: 0 0 14px;
   white-space: normal;
+}
+
+/* the notebook under the dead trees: what people who lived through it say came after (Journal.js) */
+#journal-text .after {
+  margin-top: 18px;
+  padding-top: 10px;
+  border-top: 2px dashed #b9b4c8;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: #2f3d34;
+}
+
+#journal-text .who {
+  font-size: 0.8rem;
+  color: #5c5c62;
 }
 
 #journal .row {

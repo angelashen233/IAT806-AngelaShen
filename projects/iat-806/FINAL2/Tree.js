@@ -207,6 +207,9 @@ function makeTree(x, y, tall, turn, forest, wet, under = false) {
   return tree;
 }
 
+// the pen's colour: black ink with no colour yet, turning toward c as the colour comes (light 0 to 1)
+const inkToward = (c, light) => INK.map((part, i) => lerp(part, c[i], constrain(light, 0, 1)));
+
 const jitter = (c, much = 12) => c.map((part) => constrain(part + random(-much, much), 0, 255));
 const range = ([a, b]) => random(a, b);
 
@@ -263,12 +266,13 @@ class Woody {
     if (!this.moss.length) return;
     let t = this.tall;
     let colour = plantTint([104, 146, 56], light);
+    let edge = inkToward([44, 74, 30], light); // a darker green, not black, once there's colour
     strokeJoin(ROUND);
     for (let m of this.moss) {
       let [x, y] = this.at(m.across * this.trunkHalf(), m.up);
       let r = m.r * t;
       fill(...colour);
-      stroke(...INK);
+      stroke(...edge);
       strokeWeight(max(0.8, t * 0.003));
       beginShape();
       for (let i = 0; i < 10; i++) {
@@ -283,7 +287,7 @@ class Woody {
     // a mossy collar round the foot
     let w = this.trunkHalf() * t * (this.sp.stems || 1);
     fill(...colour);
-    stroke(...INK);
+    stroke(...edge);
     strokeWeight(max(0.8, t * 0.003));
     let [fx, fy] = this.at(0, 0, true);
     beginShape();
@@ -568,6 +572,10 @@ class Conifer extends Woody {
     this.barkMarks(thick);
     this.showMoss(light);
 
+    // with colour, the pen in the foliage is a deep green and the boughs' a dark brown, not black ink, so
+    // the tree reads as needles and wood rather than a wire drawing
+    let leafInk = inkToward(darker(this.green, 0.42), light);
+    let woodInk = inkToward(darker(this.sp.bark, 0.38), light * 0.85);
     for (let [k, b] of this.boughs.entries()) {
       let { line: stem, spray, lines, ticks } = this.branch(b);
       let flutter = calm ? 0 : sin(frameCount * 0.05 + k * 1.3) * wind(this.x) * 1.4;
@@ -576,22 +584,30 @@ class Conifer extends Woody {
       fill(...PAPER);
       landscape.shape(spray.map((p) => move(p)));
       showSprite(this.sprayPaint?.[k], this.bend(b.up) + flutter, 0, "multiply", light);
-      stroke(...INK);
+      stroke(...woodInk);
       noFill();
       // the bough: thick at the trunk, thin at the tip
       for (let i = 0; i < stem.length - 1; i++) {
-        strokeWeight(thick * lerp(1, 0.35, i / (stem.length - 1)));
+        strokeWeight(thick * lerp(1, 0.3, i / (stem.length - 1)) * (1 - 0.25 * light));
         line(...move(stem[i]), ...move(stem[i + 1]));
       }
       // the foliage sways a little more than the bough
-      strokeWeight(thick * 0.45);
+      stroke(...leafInk);
+      strokeWeight(thick * (0.45 - 0.12 * light));
       for (let l of lines) {
         beginShape();
         for (let p of l) vertex(...move(p, 1.15));
         endShape();
       }
+      // the needles: each mark, and with colour a second fainter one beside it, so the spray looks full
       strokeWeight(thick * 0.3);
       for (let [p, q] of ticks) line(...move(p, 1.2), ...move(q, 1.2));
+      if (light > 0) {
+        stroke(...leafInk.slice(0, 3), 150 * light);
+        strokeWeight(thick * 0.22);
+        let nudge = thick * 1.2;
+        for (let [p, q] of ticks) line(...move([p[0] + nudge, p[1] + nudge * 0.4], 1.2), ...move([q[0] + nudge, q[1] + nudge * 0.6], 1.2));
+      }
       if (this.lichen.has(k)) this.showLichen(stem, move, light);
     }
 
@@ -757,6 +773,8 @@ class Broadleaf extends Woody {
     let t = this.tall;
     let thick = max(2, t * 0.009);
     let paths = this.limbs.map((limb) => ({ ...limb, at: limb.points.map(([o, u]) => this.at(o, u)) }));
+    let woodInk = inkToward(darker(this.sp.bark, 0.35), light * 0.85);
+    let leafInk = inkToward(darker(this.sp.leaves[0], 0.4), light);
     showSprite(this.crownPaint, this.bend(0.7), 0, "multiply", light); // the shade inside the crown, behind the limbs
     strokeCap(ROUND);
     strokeJoin(ROUND);
@@ -766,7 +784,7 @@ class Broadleaf extends Woody {
       for (let { at, width } of paths) {
         let w = width * t;
         if (pass === 1 && w < 3) continue; // twigs are just ink
-        if (pass === 0) stroke(...INK);
+        if (pass === 0) stroke(...woodInk);
         else stroke(...this.sp.bark);
         strokeWeight(pass === 0 ? max(1.4, w + 2.5) : w - 0.5);
         beginShape();
@@ -798,18 +816,21 @@ class Broadleaf extends Woody {
       noStroke();
       fill(255, 250, 220, 46 * light); // a little sunlight along its top
       ellipse(cx + flutter - r * 0.15, cy - r * 0.38, r * 0.9, r * 0.32);
-      stroke(...INK);
-      strokeWeight(thick * 0.6);
+      stroke(...leafInk);
+      strokeWeight(thick * (0.6 - 0.2 * light));
       noFill();
       // the line goes most of the way round, the way a quick pen does
       beginShape();
       for (let i = 0; i < outline.length * 0.88; i++) vertex(...outline[i]);
       endShape();
       // a few leaves inside: a maple's open v's, small leaves for an alder or a birch, an oak's lobes
-      strokeWeight(thick * 0.4);
-      for (let n = 0; n < 3; n++) {
-        let lx = cx + flutter + (n - 1) * r * 0.45;
-        let ly = cy + ((n % 2) - 0.3) * r * 0.35;
+      strokeWeight(thick * 0.35);
+      for (let n = 0; n < 7; n++) {
+        // scattered over the clump, more of them below, where the leaves hang in its shade
+        let a = n * 2.4 + k;
+        let far = r * (0.15 + 0.5 * ((c.bumps[n] - 0.7) / 0.46));
+        let lx = cx + flutter + cos(a) * far;
+        let ly = cy + sin(a) * far * 0.7 + r * 0.08;
         if (this.sp.clumps === "dots") {
           line(lx - 2, ly, lx + 2, ly + 2);
         } else if (this.sp.clumps === "spiky") {

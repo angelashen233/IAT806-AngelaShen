@@ -223,10 +223,30 @@ function keyWord(entry) {
 }
 
 // shows the research for this butterfly's answer, under the point (x, y): a cloud (Woods.js)
+// one of the reasons a cloud holds (Woods.js, CLOUD_REASONS), on the same card as the research
+function openReason(reason, x, y) {
+  let card = document.getElementById("leaf");
+  card.hidden = false;
+  card.classList.add("reason"); // (the research's own headings are hidden: final2.css)
+  document.getElementById("leaf-help-head").textContent = "What can help";
+  document.getElementById("leaf-said").textContent = "Why someone might come to feel this way";
+  document.getElementById("leaf-title").textContent = reason.title;
+  document.getElementById("leaf-text").textContent = reason.text;
+  document.getElementById("leaf-help").textContent = "It can change: the pain, the narrowing and the exhaustion can all ease with support, even when that's hard to believe from inside them. If this sounds like you or someone you know, in Canada you can call or text 9-8-8, any time.";
+  for (let part of ["limit", "them", "heard"]) document.getElementById("leaf-" + part).textContent = "";
+  document.getElementById("leaf-survivors").hidden = true;
+  document.getElementById("leaf-source").textContent = "Ideas from: Shneidman (1993), on psychache; Beck et al. (1985), on hopelessness; Joiner (2005), on perceived burdensomeness and belonging.";
+  card.style.left = constrain(x - card.offsetWidth / 2, 0, max(0, width - card.offsetWidth)) + "px";
+  card.style.top = constrain(y, 0, max(0, height - card.offsetHeight)) + "px";
+  window.Music?.cue("land", 40);
+}
+
 function openResearch(butterfly, x = 0, y = 0) {
   let card = document.getElementById("leaf");
   card.hidden = !butterfly;
   if (!butterfly) return;
+  card.classList.remove("reason");
+  document.getElementById("leaf-help-head").textContent = "How this helps people";
   let found = researchFor(butterfly.entry);
   let said = butterfly.entry.inspires || butterfly.entry.life || "";
   document.getElementById("leaf-said").textContent = said ? "Someone shared: “" + said + "”" : "";

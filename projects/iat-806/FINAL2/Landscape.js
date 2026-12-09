@@ -687,8 +687,8 @@ class Landscape {
     let rand = (a, b) => a + rnd() * (b - a);
     let middle = sitter.x();
     let rows = [
-      { depth: 0.9, base: 0.69, tall: [0.14, 0.28], step: [9, 20], gap: 0.3, fade: FOG * 1.5, green: [70, 110, 94], strength: 0.6, weight: 1.3, mist: 0.1 },
-      { depth: 0.95, base: 0.75, tall: [0.3, 0.56], step: [16, 34], gap: 0.46, fade: 0.62, green: [52, 94, 72], strength: 0.8, weight: 1.9, mist: 0.14 },
+      { depth: 0.9, base: 0.69, tall: [0.14, 0.28], step: [9, 20], gap: 0.3, fade: FOG * 1.5, green: [70, 110, 94], strength: 0.6, weight: 1.3, mist: 0.17 },
+      { depth: 0.95, base: 0.75, tall: [0.3, 0.56], step: [16, 34], gap: 0.46, fade: 0.62, green: [52, 94, 72], strength: 0.8, weight: 1.9, mist: 0.22 },
     ];
     n.walls = [];
     for (let [k, row] of rows.entries()) {
@@ -751,8 +751,11 @@ class Landscape {
   showMiddle() {
     for (let [k, wall] of (this.walls || []).entries()) {
       let [sx, sy] = lookShift(wall.depth);
+      push();
+      walkInto(wall.depth);
       image(wall.g, wall.x0 + sx, wall.y0 + sy);
-      this.fogBand(wall.base + sy, wall.mist, sx, k, 0.55 - k * 0.12);
+      this.fogBand(wall.base + sy, wall.mist, sx, k, 0.7 - k * 0.12);
+      pop();
     }
   }
 
@@ -762,9 +765,9 @@ class Landscape {
     let pen = drawingContext;
     pen.save();
     let fog = pen.createLinearGradient(0, y - deep, 0, y + deep * 0.3);
-    fog.addColorStop(0, "rgba(253,253,251,0)");
-    fog.addColorStop(0.7, `rgba(253,253,251,${much})`);
-    fog.addColorStop(1, `rgba(253,253,251,${much * 0.3})`);
+    fog.addColorStop(0, "rgba(240,244,247,0)");
+    fog.addColorStop(0.7, `rgba(240,244,247,${much})`);
+    fog.addColorStop(1, `rgba(240,244,247,${much * 0.3})`);
     pen.fillStyle = fog;
     pen.fillRect(0, y - deep, width, deep * 1.3);
     let span = width * 1.8;
@@ -773,8 +776,8 @@ class Landscape {
       let x = ((((b * 0.47 + k * 0.2) * span + drift + shift) % span) + span) % span - width * 0.4;
       let r = width * (0.18 + (b % 2) * 0.08);
       let bank = pen.createRadialGradient(x, y - deep * 0.25, 0, x, y - deep * 0.25, r);
-      bank.addColorStop(0, `rgba(253,253,251,${much * 0.8})`);
-      bank.addColorStop(1, "rgba(253,253,251,0)");
+      bank.addColorStop(0, `rgba(240,244,247,${much * 0.8})`);
+      bank.addColorStop(1, "rgba(240,244,247,0)");
       pen.fillStyle = bank;
       pen.beginPath();
       pen.ellipse(x, y - deep * 0.25, r, deep * 0.55, 0, 0, Math.PI * 2);
@@ -787,11 +790,60 @@ class Landscape {
   // and the feet of the trees go soft. Drawn on the screen, after the near things (sketch.js).
   showGroundMist() {
     let [fx] = lookShift(DEPTH.fore);
-    this.fogBand(height * 0.97, height * 0.16, fx * 0.1, 2, 0.22);
+    this.fogBand(height * 0.97, height * 0.22, fx * 0.1, 2, 0.4);
+  }
+
+  // Rain, at the beginning: grey over the sky, and drops falling slantwise in three layers, the far ones
+  // short and faint, the near ones long and dark, with little splashes in the grass. level: 0 to 1.
+  showRain(level) {
+    if (level <= 0.01) return;
+    this.drops ??= Array.from({ length: 260 }, (_, i) => ({ x: Math.random(), y: Math.random(), z: [0.35, 0.65, 1][i % 3] }));
+    let pen = drawingContext;
+    pen.save();
+    let grey = pen.createLinearGradient(0, 0, 0, height * 0.75);
+    grey.addColorStop(0, `rgba(120,128,142,${0.28 * level})`);
+    grey.addColorStop(1, `rgba(150,156,168,${0.08 * level})`);
+    pen.fillStyle = grey;
+    pen.globalCompositeOperation = "multiply";
+    pen.fillRect(0, 0, width, height);
+    pen.restore();
+    strokeCap(ROUND);
+    let slant = 0.22;
+    let many = floor(this.drops.length * level);
+    for (let k = 0; k < many; k++) {
+      let d = this.drops[k];
+      if (!calm) {
+        d.y += (0.012 + 0.016 * d.z) * (0.8 + 0.4 * level);
+        d.x -= (0.012 + 0.016 * d.z) * slant * (height / width);
+        if (d.y > 1) {
+          d.y -= 1.05;
+          d.x = Math.random() * 1.1;
+        }
+        if (d.x < -0.05) d.x += 1.1;
+      }
+      let long = height * (0.018 + 0.03 * d.z);
+      let [x, y] = [d.x * width, d.y * height];
+      stroke(...INK, (50 + 110 * d.z) * level);
+      strokeWeight(0.6 + 0.9 * d.z);
+      line(x, y, x + long * slant, y - long);
+    }
+    // splashes: a few small marks in the grass, here and there, each frame
+    if (!calm) {
+      stroke(...INK, 120 * level);
+      strokeWeight(1);
+      for (let k = 0; k < 14 * level; k++) {
+        let x = Math.random() * width;
+        let y = height * (0.74 + Math.random() * 0.25);
+        line(x - 3, y - 2, x - 1, y);
+        line(x + 1, y, x + 3, y - 2);
+      }
+    }
   }
 
   // the low banks, at their depth, drifting a little (called at the end of showBack)
   showLow() {
+    push();
+    walkInto(DEPTH.low);
     let [lx, ly] = lookShift(DEPTH.low);
     for (let c of this.lowClouds || []) {
       let drift = calm ? 0 : sin(frameCount * c.pace + c.phase) * this.wide() * 0.06;
@@ -799,6 +851,7 @@ class Landscape {
       if (x > width || x + c.g.width < 0) continue;
       image(c.g, x, c.y + ly);
     }
+    pop();
   }
 
   // A small flower on a branch, where a butterfly lives. It grows from what someone wrote: grow goes from
@@ -949,6 +1002,7 @@ class Landscape {
     inkFade = FOG; // everything far away is in the fog (showFog() is drawn over it after, in sketch.js)
 
     push();
+    walkInto(DEPTH.back);
     translate(bx, by);
     // the sky and the sun's paint
     showSheet(this.skyWash, "multiply", paint);
@@ -983,6 +1037,7 @@ class Landscape {
       let [hx, hy] = lookShift(DEPTH.high);
       let drift = calm ? 0 : sin(frameCount * 0.0007) * this.wide() * 0.04;
       push();
+      walkInto(DEPTH.back);
       translate(bx, by);
       trace(drawingContext, this.above(this.skyline(up)));
       drawingContext.clip();
@@ -992,6 +1047,8 @@ class Landscape {
 
     // clouds, drifting at their own depth. They hold the research (Woods.js): one glows when a word is
     // carried up to it.
+    push();
+    walkInto(DEPTH.clouds);
     for (let [i, cloud] of this.clouds().entries()) {
       if (cloud.x > width || cloud.x + cloud.w < 0 || cloud.y > height || cloud.y + cloud.h < 0) continue;
       if (window.skyWord?.cloud === i) {
@@ -1000,10 +1057,24 @@ class Landscape {
         ellipse(cloud.x + cloud.w / 2, cloud.y + cloud.h / 2, cloud.w * 1.25, cloud.h * 1.6);
       }
       image(this.cloudPictures[i], cloud.x, cloud.y, cloud.w, cloud.h);
+      // the clouds that hold a reason (Woods.js) have its name written faintly in them
+      let reason = cloudReason(i);
+      if (reason) {
+        push();
+        noStroke();
+        fill(...INK, 120);
+        textFont("Covered By Your Grace");
+        textSize(constrain(cloud.w * 0.12, 13, 22));
+        textAlign(CENTER, CENTER);
+        text(reason.name, cloud.x + cloud.w / 2, cloud.y + cloud.h * 0.6);
+        pop();
+      }
     }
     this.showDrawnClouds();
+    pop();
 
     push();
+    walkInto(DEPTH.back);
     translate(bx, by);
     // the mountains' paint, breathing with the rest
     push();
@@ -1192,8 +1263,8 @@ class Landscape {
     let base = this.horizon() + lookShift()[1];
     let fog = pen.createLinearGradient(0, base - height * 0.4, 0, base + height * 0.16);
     fog.addColorStop(0, "rgba(253,253,251,0)");
-    fog.addColorStop(0.55, "rgba(253,253,251,0.3)");
-    fog.addColorStop(0.75, "rgba(253,253,251,0.5)");
+    fog.addColorStop(0.55, "rgba(244,247,249,0.42)");
+    fog.addColorStop(0.75, "rgba(244,247,249,0.64)");
     fog.addColorStop(1, "rgba(253,253,251,0.15)");
     pen.save();
     pen.fillStyle = fog;
@@ -1206,7 +1277,7 @@ class Landscape {
       let y = base - height * (0.02 + (k % 3) * 0.05);
       let r = width * (0.22 + (k % 2) * 0.1);
       let bank = pen.createRadialGradient(x, y, 0, x, y, r);
-      bank.addColorStop(0, "rgba(253,253,251,0.35)");
+      bank.addColorStop(0, "rgba(244,247,249,0.5)");
       bank.addColorStop(1, "rgba(253,253,251,0)");
       pen.fillStyle = bank;
       pen.beginPath();

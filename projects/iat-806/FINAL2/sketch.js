@@ -22,7 +22,46 @@ let calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 // --- looking around --------------------------------------------------------
 // The camera turns left and right (yaw, -1 to 1) and looks up (pitch, 0 to 1). Drag the view, use the arrow
 // keys when it's focused, or the buttons under it. The near things move more than the far ones (Landscape.js).
-let cam = { yaw: 0, pitch: 0, toYaw: 0, toPitch: 0 };
+let cam = { yaw: 0, pitch: 0, toYaw: 0, toPitch: 0, walk: 1, toWalk: 1 };
+
+// --- walking forward ---------------------------------------------------------
+// You can walk forward into the view (and back), or zoom in: the + and âˆ’ buttons, the + and âˆ’ keys, or
+// pinching on a trackpad. Each layer comes closer by how near it is: the grass and the trees close by grow
+// fast, the forest round the clearing less, and the mountains and clouds hardly at all, the way they do
+// when you really walk towards them. walk: 1 where you started, up to WALK_MAX.
+const WALK_MAX = 2.4;
+
+function walk(by) {
+  cam.toWalk = constrain(cam.toWalk + by, 1, WALK_MAX);
+}
+
+// how much bigger a layer at this depth is, walked in this far
+function walkScale(depth = 1) {
+  return 1 + (cam.walk - 1) * depth ** 3;
+}
+
+// what you walk towards: the middle of the view, a little below the far shore
+function walkFocus() {
+  return [width / 2, height * 0.62];
+}
+
+// a point on a layer at this depth, where it is on the screen walked in this far (or back, with undo)
+function walked(depth, x, y, undo = false) {
+  let [cx, cy] = walkFocus();
+  let s = walkScale(depth);
+  if (undo) s = 1 / s;
+  return [cx + (x - cx) * s, cy + (y - cy) * s];
+}
+
+// brings the drawing that follows closer, for a layer at this depth (in a push() and pop())
+function walkInto(depth) {
+  let s = walkScale(depth);
+  if (s === 1) return;
+  let [cx, cy] = walkFocus();
+  translate(cx, cy);
+  scale(s);
+  translate(-cx, -cy);
+}
 let press = null; // where a press on the view started, to tell a click from a drag
 
 // how many whole turns you can look round each way (the world is grown that wide: World.js)
@@ -42,13 +81,18 @@ function lookShift(depth = 1) {
 }
 
 // from the near layer (where the bench, the butterflies and the trees are) to the screen, and back
+// (walked in, the near layer is also bigger, about walkFocus())
 function toScreen(x, y) {
   let [sx, sy] = lookShift();
-  return [x + sx, y + sy];
+  let [cx, cy] = walkFocus();
+  let s = walkScale(1);
+  return [cx + (x + sx - cx) * s, cy + (y + sy - cy) * s];
 }
 function fromScreen(x, y) {
   let [sx, sy] = lookShift();
-  return [x - sx, y - sy];
+  let [cx, cy] = walkFocus();
+  let s = walkScale(1);
+  return [cx + (x - cx) / s - sx, cy + (y - cy) / s - sy];
 }
 
 // The meadow goes all the way round, like a circle: look past the far right and you come back in from the
@@ -89,6 +133,8 @@ function moveCamera() {
   cam.pitch += (cam.toPitch - cam.pitch) * ease;
   if (abs(cam.toYaw - cam.yaw) < 0.0005) cam.yaw = cam.toYaw;
   if (abs(cam.toPitch - cam.pitch) < 0.0005) cam.pitch = cam.toPitch;
+  cam.walk += (cam.toWalk - cam.walk) * (calm ? 1 : 0.06); // a little slower: it's a walk
+  if (abs(cam.toWalk - cam.walk) < 0.0005) cam.walk = cam.toWalk;
   // the way back only shows once they're out of sight (behind the chat panel counts as out of sight)
   let [bx, by] = toScreen(sitter.x(), sitter.y());
   let away = bx < 30 || bx > chatPanelEdge() - 30 || by < 0 || by > height - 10;
@@ -167,7 +213,7 @@ let moments = [
   {
     says: "Sometimes I don't see the point of any of it.",
     choices: [
-      ["Are you thinking about suicide?", "â€¦Sometimes. I was scared to say it.", "Asking directly is all right. A review of the research found no significant rise in suicidal thoughts from being asked, and talking may even reduce them."],
+      ["Are you thinking about suicide?", "Ã¢â‚¬Â¦Sometimes. I was scared to say it.", "Asking directly is all right. A review of the research found no significant rise in suicidal thoughts from being asked, and talking may even reduce them."],
       ["But you have so much to live for!", "I know. That makes me feel worse.", "Giving someone your reasons can feel like an argument. Listen for theirs instead."],
       ["That sounds really heavy. I'm glad you told me.", "Thanks for not panicking.", "Staying calm and listening helps them keep talking. The next step is to ask directly about suicide, so you know how to help."],
     ],
@@ -333,9 +379,23 @@ function tuneDensity() {
 function mouseWheel(event) {
   let onView = mouseX >= 0 && mouseX <= width && mouseY >= 0 && mouseY <= height;
   if (!onView || document.body.classList.contains("intro") || (landscape.job && !landscape.jobQuiet)) return;
+  // pinching on a trackpad (it comes as a wheel with Ctrl held), or Ctrl + the wheel: walk in and out
+  if (event.ctrlKey) {
+    walk(-event.deltaY * 0.012);
+    return false;
+  }
   if (abs(event.deltaX) <= abs(event.deltaY)) return;
   look(event.deltaX / panX(), 0);
   return false;
+}
+
+// It rains at the beginning: all through the opening, and on in the meadow until someone answers. Each
+// answer brings colour, and the rain eases off as it comes (gone by about a third of the colour).
+let rain = 1;
+function rainNow() {
+  let want = document.body.classList.contains("intro") ? 1 : constrain(1 - landscape.light * 3, 0, 1);
+  rain += (want - rain) * (calm ? 1 : 0.01);
+  return rain;
 }
 
 function draw() {
@@ -353,11 +413,13 @@ function draw() {
   landscape.showFog(); // softened by fog, so the near things stand out
   landscape.showMiddle(); // the forest round the clearing, row behind row, with fog lying in each
   push();
+  walkInto(1);
   translate(...lookShift()); // then the near things
   landscape.showFore();
   sitter.show();
   pop();
   landscape.showGroundMist(); // and a thin mist low over the grass
+  landscape.showRain(rainNow()); // it rains at the beginning, until the colour starts to come
   pop();
 
   placeWords();
@@ -368,6 +430,7 @@ function draw() {
   let pointer = press?.dragged ? "grabbing" : hoverOn || near ? HAND : onView ? "grab" : ARROW;
   if (pointer !== lastPointer) cursor((lastPointer = pointer));
   push();
+  walkInto(1);
   translate(...lookShift());
   // the maple leaves in the grass, one for each butterfly that has settled, each with its key word (Research.js)
   updateWoods();
@@ -484,7 +547,7 @@ function showChips() {
       chip.textContent = idea;
       chip.addEventListener("click", () => {
         let box = el("inspires");
-        box.placeholder = "Maybeâ€¦ " + idea.charAt(0).toLowerCase() + idea.slice(1);
+        box.placeholder = "MaybeÃ¢â‚¬Â¦ " + idea.charAt(0).toLowerCase() + idea.slice(1);
         box.focus();
       });
       return chip;
@@ -624,8 +687,8 @@ function showMoment(number) {
   let done = number === moments.length;
   el("practice-step").textContent = done ? "The next morning" : "Moment " + (number + 1) + " of " + moments.length;
   el("practice-says").textContent = done
-    ? "â€œI talked to someone, and I'm seeing them again this week. Are you still free for breakfast?â€"
-    : "â€œ" + moments[number].says + "â€";
+    ? "Ã¢â‚¬Å“I talked to someone, and I'm seeing them again this week. Are you still free for breakfast?Ã¢â‚¬Â"
+    : "Ã¢â‚¬Å“" + moments[number].says + "Ã¢â‚¬Â";
   el("practice-answer").replaceChildren();
   el("practice-next").hidden = !done;
   el("practice-next").textContent = done ? "Practise again" : number === moments.length - 1 ? "The next morning" : "Next moment";
@@ -643,7 +706,7 @@ function showMoment(number) {
       button.addEventListener("click", () => {
         let they = document.createElement("p");
         let because = document.createElement("p");
-        they.textContent = "â€œ" + reply + "â€";
+        they.textContent = "Ã¢â‚¬Å“" + reply + "Ã¢â‚¬Â";
         because.textContent = why;
         because.className = "help";
         button.classList.add("seen");
@@ -746,6 +809,16 @@ function setUpPage() {
     look(...wasd);
     event.preventDefault();
   });
+  // + and − walk forward and back, from anywhere on the page, except while typing
+  document.addEventListener("keydown", (event) => {
+    let step = { "+": 0.2, "=": 0.2, "-": -0.2, _: -0.2 }[event.key];
+    if (!step || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.target.closest("input, textarea, select, [contenteditable]") || document.body.classList.contains("intro")) return;
+    walk(step);
+    event.preventDefault();
+  });
+  el("walk-in").addEventListener("click", () => walk(0.35));
+  el("walk-out").addEventListener("click", () => walk(-0.35));
 
   el("form").addEventListener("submit", (event) => {
     event.preventDefault();
@@ -797,7 +870,7 @@ function setUpPage() {
 
   el("save").addEventListener("click", () => {
     let link = document.createElement("a");
-    link.href = URL.createObjectURL(new Blob(["ï»¿" + garden.asText()], { type: "text/plain;charset=utf-8" }));
+    link.href = URL.createObjectURL(new Blob(["Ã¯Â»Â¿" + garden.asText()], { type: "text/plain;charset=utf-8" }));
     link.download = "butterflies.txt";
     link.click();
   });

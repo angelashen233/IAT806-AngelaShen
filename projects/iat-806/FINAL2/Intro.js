@@ -7,7 +7,8 @@
 // "Begin" also lets the music start (browsers need a click first). "Skip" goes straight to the view.
 "use strict";
 
-// what they feel (only my spelling is corrected)
+// what they feel (only my spelling is corrected). It was the start of the intro; it's the first page of
+// the journal under the rose bush now (Journal.js), and the intro asks only the questions.
 const FEELING = [
   "I want to die.",
   "I want this to end.",
@@ -57,13 +58,12 @@ const Intro = (() => {
 
   async function run() {
     running = true;
-    document.body.classList.add("close"); // close up on the person on the bench
-    await wait(1600);
-    for (let [i, line] of FEELING.entries()) await show(line, i === FEELING.length - 1 ? 4200 : 2300, i === FEELING.length - 1);
+    document.body.classList.add("close"); // close up on the person in the grass
+    await wait(2600);
     if (stopped) return;
-    // the view opens out around them
+    // the view opens out around them (what they feel is in the journal now, its first page: Journal.js)
     document.body.classList.remove("close");
-    await wait(5200);
+    await wait(4200);
     for (let [i, line] of ASKING.entries()) await show(line, i === ASKING.length - 1 ? 3600 : 2600, i === ASKING.length - 1);
     finish();
   }
