@@ -121,6 +121,12 @@
 
         <!-- the conversation with the person in the grass, like a chat (sketch.js, chat()), over the view -->
         <section id="chat" aria-label="The conversation">
+          <!-- folds the conversation away, to see more of the view (sketch.js) -->
+          <button type="button" id="chat-toggle" aria-expanded="true" aria-controls="chat-log">
+            <span id="chat-toggle-words">Hide the conversation</span>
+            <span id="chat-unread" class="unread" hidden>new</span>
+            <span aria-hidden="true" class="caret">▴</span>
+          </button>
           <div id="chat-log" role="log" aria-live="polite" aria-label="Your conversation with the person in the grass">
             <div id="chat-typing" class="message them" hidden aria-hidden="true"><p><i></i><i></i><i></i></p></div>
           </div>

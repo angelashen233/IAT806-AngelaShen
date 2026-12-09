@@ -92,7 +92,8 @@ class Sitter {
     return height * 0.7; // high enough that the place you write, in the grass below them, doesn't cover them
   }
   size() {
-    return min(constrain(height / 620, 0.75, 1.25), width / 350);
+    // small beside the trees, the way a person lying in a B.C. meadow is under 60-metre firs
+    return min(constrain(height / 620, 0.75, 1.25), width / 350) * 0.7;
   }
 
   // where a butterfly lands: on them, or in the flattened grass where they lay if they've gone

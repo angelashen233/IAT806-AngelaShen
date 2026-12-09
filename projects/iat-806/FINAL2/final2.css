@@ -1028,6 +1028,67 @@ main > .picture {
   min-height: 0;
 }
 
+/* folding the conversation away (sketch.js) */
+#chat-toggle {
+  align-self: flex-end;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px;
+  font: inherit;
+  font-size: 0.8rem;
+  color: #101014;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+#chat-toggle:hover #chat-toggle-words {
+  text-decoration: underline;
+}
+
+#chat-toggle .caret {
+  transition: transform 0.2s;
+}
+
+#chat-toggle .unread {
+  padding: 0 7px;
+  font-size: 0.7rem;
+  color: #101014;
+  background: #f4c64a;
+  border: 1.5px solid #101014;
+  border-radius: 255px 18px 225px 18px / 18px 225px 18px 255px;
+}
+
+#chat.collapsed {
+  bottom: auto;
+  width: auto;
+  padding: 4px 8px;
+}
+
+#chat.collapsed > :not(#chat-toggle) {
+  display: none !important;
+}
+
+#chat.collapsed #chat-toggle .caret {
+  transform: rotate(180deg);
+}
+
+/* you tell them only when you're facing them: turned away, the box fades out (but not while you're typing) */
+#form {
+  transition: opacity 0.35s, visibility 0.35s;
+}
+
+body.turned-away #form:not(:focus-within) {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+body:has(#chat.collapsed) #look-right {
+  right: 10px;
+}
+
 #chat .small {
   margin: 6px 0 0;
   font-size: 0.75rem;

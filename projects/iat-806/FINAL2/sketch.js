@@ -92,7 +92,11 @@ function moveCamera() {
   // the way back only shows once they're out of sight (behind the chat panel counts as out of sight)
   let [bx, by] = toScreen(sitter.x(), sitter.y());
   let away = bx < 30 || bx > chatPanelEdge() - 30 || by < 0 || by > height - 10;
-  if (el("look-back").hidden === away) el("look-back").hidden = !away;
+  if (el("look-back").hidden === away) {
+    el("look-back").hidden = !away;
+    // and you can only tell them something when you're facing them (final2.css hides the box otherwise)
+    document.body.classList.toggle("turned-away", away);
+  }
 }
 
 // where the chat panel's left edge is on the view (or the view's right edge, when the chat is under it).
@@ -100,7 +104,7 @@ function moveCamera() {
 let panelEdge = null;
 function chatPanelEdge() {
   if (panelEdge === null) {
-    if (document.body.classList.contains("intro")) return width; // the chat isn't shown yet
+    if (document.body.classList.contains("intro") || el("chat").classList.contains("collapsed")) return width; // the chat isn't shown yet, or is folded away
     let panel = el("chat").getBoundingClientRect();
     let view = el("sketch-holder").getBoundingClientRect();
     panelEdge = panel.width && panel.left > view.left && panel.top < view.bottom ? panel.left - view.left : width;
@@ -433,7 +437,25 @@ function chat(from, text) {
   });
 }
 
+// shows or folds away the conversation. remember: keep the choice for next time.
+function openChat(open, remember = true) {
+  el("chat").classList.toggle("collapsed", !open);
+  el("chat-toggle").setAttribute("aria-expanded", open);
+  el("chat-toggle-words").textContent = open ? "Hide the conversation" : "Show the conversation";
+  panelEdge = null; // the view's edge moves (chatPanelEdge)
+  if (open) {
+    el("chat-unread").hidden = true;
+    el("chat-log").scrollTop = el("chat-log").scrollHeight;
+  }
+  if (remember) {
+    try {
+      localStorage.setItem("final2-chat-open", open);
+    } catch {}
+  }
+}
+
 function post(from, text) {
+  if (from === "them" && el("chat").classList.contains("collapsed")) el("chat-unread").hidden = false; // they said something while it was folded
   let log = el("chat-log");
   let message = document.createElement("div");
   message.className = "message " + from;
@@ -695,6 +717,13 @@ function setUpPage() {
   el("look-up").addEventListener("click", () => look(0, cam.toPitch > 0.9 ? -1 : 0.5));
   el("look-back").addEventListener("click", () => look(0, 0, true));
   el("keep-view").addEventListener("click", () => Upload.keepView()); // the whole view, to keep (Upload.js)
+  // the conversation folds away, to see more of the view; it stays how it was left, next time too
+  el("chat-toggle").addEventListener("click", () => openChat(el("chat").classList.contains("collapsed")));
+  let wasOpen = true;
+  try {
+    wasOpen = localStorage.getItem("final2-chat-open") !== "false";
+  } catch {}
+  openChat(wasOpen, false);
   el("sketch-holder").addEventListener("keydown", (event) => {
     let moves = { ArrowLeft: [-0.12, 0], ArrowRight: [0.12, 0], ArrowUp: [0, 0.12], ArrowDown: [0, -0.12] };
     if (event.key === "Home") look(0, 0, true);

@@ -23,6 +23,7 @@ const PLANTS = {
   "avalanche lily": "Erythronium grandiflorum",
   "common camas": "Camassia quamash",
   "tall grass": "bunchgrass",
+  "fallen log": "a nurse log",
 };
 
 // what clicking one tells you
@@ -40,6 +41,7 @@ const PLANT_FACTS = {
   "avalanche lily": "It blooms right at the edge of the melting snow, high in the mountains.",
   "common camas": "Its blue meadows were tended and harvested for their bulbs by Coast Salish peoples for thousands of years.",
   "tall grass": "Bunchgrass grows in tufts, and its deep roots hold the dry hillsides together.",
+  "fallen log": "When a big tree falls in a B.C. forest it rots for centuries, and moss, ferns and young trees grow along it. Many of the coast's hemlocks started life on one.",
 };
 
 // where each grows, and how often, in each kind of place
@@ -180,9 +182,9 @@ class Plant {
     this.turn = random() < 0.5 ? 1 : -1;
     this.r = Array.from({ length: 24 }, () => random()); // its own small differences
     // how tall and how wide it is, for knowing when it's out of sight
-    let tall = { cattail: 95, "Columbia lily": 75, "common camas": 55, "tall grass": 50, horsetail: 45, "skunk cabbage": 45, "sword fern": 42, sedge: 34, "chocolate lily": 42, "avalanche lily": 34, "western trillium": 26, bunchberry: 12, "step moss": 10 }[name];
+    let tall = { cattail: 95, "Columbia lily": 75, "common camas": 55, "tall grass": 50, horsetail: 45, "skunk cabbage": 45, "sword fern": 42, sedge: 34, "chocolate lily": 42, "avalanche lily": 34, "western trillium": 26, bunchberry: 12, "step moss": 10, "fallen log": 24 }[name];
     this.tall = tall * size;
-    this.half = max(30, tall * 0.7) * size;
+    this.half = (name === "fallen log" ? 95 : max(30, tall * 0.7)) * size;
   }
 
   title() {
@@ -210,7 +212,7 @@ class Plant {
     translate(this.x, this.y);
     let age = frameCount - (this.shook ?? -1e6);
     let spring = calm || age > 90 ? 0 : sin(age * 0.5) * exp(-age / 22) * 0.3;
-    let lean = (calm ? 0 : sin(frameCount * 0.03 + this.x * 0.03) * wind(this.x) * 0.06) + spring;
+    let lean = this.name === "fallen log" ? spring * 0.08 : (calm ? 0 : sin(frameCount * 0.03 + this.x * 0.03) * wind(this.x) * 0.06) + spring;
     rotate(lean);
     scale(this.s * this.turn, this.s);
     strokeCap(ROUND);
@@ -224,6 +226,66 @@ class Plant {
     let pale = plantTint([140, 156, 86], light);
 
     switch (this.name) {
+      case "fallen log": {
+        // a nurse log: an old trunk lying in the grass, its bark furrowed, the cut end showing its rings,
+        // moss along its back, and ferns and a little hemlock growing out of it
+        let top = [];
+        for (let i = 0; i <= 12; i++) {
+          let x = lerp(-90, 84, i / 12);
+          top.push([x, -20 + (i / 12) * 4 + sin(i * 1.7 + r[5] * 6) * 1.2]);
+        }
+        fill(...plantTint([128, 98, 74], light));
+        ink(1.6);
+        beginShape();
+        for (let p of top) vertex(...p);
+        vertex(86, 0);
+        vertex(-90, 0);
+        endShape(CLOSE);
+        shadeHalf([[-90, -8], [86, -6], [86, 0], [-90, 0]]); // its underside, in shade
+        ink(0.9);
+        for (let k = 0; k < 4; k++) {
+          let y = -16 + k * 4;
+          line(-80 + r[k] * 20, y, 40 + r[k + 4] * 30, y + 1); // furrows along the bark
+        }
+        // the cut end: pale wood and its rings
+        fill(...plantTint([220, 190, 142], light));
+        ink(1.4);
+        ellipse(86, -8, 12, 17);
+        noFill();
+        ink(0.7);
+        ellipse(86, -8, 7, 10);
+        ellipse(86, -8, 3, 4);
+        // a broken branch
+        ink(2);
+        line(-34, -18, -44, -30);
+        // moss along its back
+        fill(...plantTint([104, 150, 56], light));
+        ink(1);
+        for (let k = 0; k < 7; k++) {
+          let [x, y] = top[1 + k];
+          ellipse(x + 3, y + 1, 18 + r[k] * 8, 7 + r[k + 7] * 3);
+        }
+        // a sword fern and a young hemlock growing out of it
+        stroke(...green);
+        strokeWeight(1.8);
+        for (let i = 0; i < 5; i++) {
+          let frond = bendLine(-58, -20, 18 + r[i] * 6, lerp(-1, 1, i / 4) * 0.7, lerp(-1, 1, i / 4) * 0.8, 6);
+          for (let k = 1; k < frond.length - 1; k++) {
+            let [x, y] = frond[k];
+            line(x, y, x - 3, y - 1);
+            line(x, y, x + 3, y - 1);
+          }
+          ink(0.9);
+          noFill();
+          polyline(frond);
+          stroke(...green);
+          strokeWeight(1.8);
+        }
+        fill(...plantTint([60, 108, 80], light));
+        ink(1);
+        for (let k = 0; k < 4; k++) triangle(14 - (5 - k) * 2.4, -20 - k * 6, 14 + (5 - k) * 2.4, -20 - k * 6, 14, -30 - k * 6);
+        break;
+      }
       case "sword fern": {
         // arching fronds, each with a row of little leaflets down both sides
         let many = 7 + floor(r[2] * 3);
@@ -456,6 +518,11 @@ function growPlants(trees, forest, reach) {
   }
   for (let x = -reach; x < width + reach; x += random(50, 130)) {
     if (clear(x)) plants.push(new Plant(pickPlant("water", forest), x, height * random(0.668, 0.7), size * random(0.7, 0.95)));
+  }
+  // fallen logs, mossy, here and there along the edge of the trees, all the way round
+  for (let x = -reach + random(200); x < width + reach; x += random(380, 760)) {
+    let y = height * random(0.8, 0.9);
+    if (abs(x - sitter.x()) > 300 * sitter.size() && abs(x - width / 2) > 160) plants.push(new Plant("fallen log", x, y, size * random(0.85, 1.2)));
   }
   for (let x = -reach; x < width + reach; x += random(60, 150)) {
     if (clear(x)) plants.push(new Plant(pickPlant("meadow", forest), x, height * random(0.76, 0.95), size * random(0.85, 1.2)));

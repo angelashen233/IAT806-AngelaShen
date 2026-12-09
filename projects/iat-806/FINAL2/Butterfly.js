@@ -175,7 +175,10 @@ class Butterfly {
     };
     this.colours = { upper: tint(this.kind.upper), lower: tint(this.kind.lower) };
     this.marks = { upper: varyMarks(this.kind.marksUpper, rnd), lower: varyMarks(this.kind.marksLower, rnd) };
-    this.grow = 0.9 + rnd() * 0.2;
+    // the more someone wrote, the bigger their butterfly: a word or two makes a small one, a few lines a
+    // big one (up to about two and a half times as wide)
+    let said = ((entry.inspires || "") + " " + (entry.life || "")).trim().length;
+    this.grow = (0.9 + rnd() * 0.2) * (0.7 + 1.1 * Math.min(1, Math.sqrt(said / 320)));
     this.feelers = [0.85 + rnd() * 0.3, 0.2 + rnd() * 0.12];
     this.number = Number(entry.id.split("-")[1]) || 1; // always the same for this butterfly
     this.beat = this.number % 100;

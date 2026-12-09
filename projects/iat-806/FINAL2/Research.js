@@ -146,7 +146,7 @@ function showLeaf(butterfly, lit) {
     text(word, x + (x > width / 2 ? -14 : 14), y + 2);
     pop();
   }
-  let s = constrain(height / 70, 8, 12); // small: you have to look for it
+  let s = leafSize(); // big enough to find, in its butterfly's colours, so you can tell whose it is
   push();
   translate(x, y);
   rotate(turn);
@@ -167,20 +167,38 @@ function showLeaf(butterfly, lit) {
     if (i === 2) points.push([0, s * 0.5]); // where the stem joins
     else points.push([((lx + nx) / 2) * s * 0.42, ((ly + ny) / 2) * s * 0.42]);
   }
-  colorMode(HSB, 360, 100, 100);
-  fill(28 + (butterfly.number % 5) * 6, 70, 96);
-  stroke(...INK_RGB);
-  strokeWeight(1.5);
+  let colour = butterfly.colours?.upper || [236, 150, 60];
+  let deep = colour.map((part) => part * 0.55);
+  noStroke();
+  fill(30, 40, 24, 40);
+  beginShape(); // its shadow on the grass
+  for (let [px, py] of points) vertex(px + 2, py + 3);
+  endShape(CLOSE);
+  fill(...colour);
+  stroke(...deep, 255);
+  strokeWeight(1.6);
   strokeJoin(ROUND);
   beginShape();
   for (let [px, py] of points) vertex(px, py);
   endShape(CLOSE);
-  // veins and stem
-  strokeWeight(1);
+  // one half a little in shade, so it lies curled, not flat
+  noStroke();
+  fill(...deep, 70);
+  beginShape();
+  vertex(0, s * 0.5);
+  for (let [px, py] of points) if (px > 0) vertex(px, py);
+  endShape(CLOSE);
+  // veins and stem, in its own darker colour
+  stroke(...deep);
+  strokeWeight(1.1);
   for (let [lx, ly, long] of LEAF_LOBES) line(0, s * 0.2, lx * s * long, ly * s * long);
-  strokeWeight(1.4);
+  strokeWeight(1.8);
   line(0, s * 0.5, s * 0.15, s * 1.3);
   pop();
+}
+
+function leafSize() {
+  return constrain(height / 46, 13, 20);
 }
 
 // the leaf at this point, if there is one close enough to click
@@ -189,7 +207,7 @@ function leafAt(px, py) {
   for (let butterfly of butterflies) {
     if (butterfly.doing !== "home") continue;
     let { x, y } = leafNow(butterfly);
-    if (dist(px, py, x, y) < 14 && (!found || dist(px, py, x, y) < dist(px, py, ...found.at))) found = { butterfly, at: [x, y] };
+    if (dist(px, py, x, y) < leafSize() * 1.4 &&(!found || dist(px, py, x, y) < dist(px, py, ...found.at))) found = { butterfly, at: [x, y] };
   }
   return found?.butterfly ?? null;
 }
