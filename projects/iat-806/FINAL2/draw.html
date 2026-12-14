@@ -7,8 +7,9 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Covered+By+Your+Grace&family=Kalam:wght@400;700&display=swap" rel="stylesheet" />
-    <!-- The page a phone opens from the QR code in the chat (Upload.js). What's drawn here is sent straight
-         to the page that showed the code, and kept there with the words it goes with. -->
+    <!-- The page a phone opens from a QR code (Upload.js): the card a butterfly brings after someone writes
+         (a drawing for their words), or the cloud with the code in it (words, and a drawing if they like).
+         What's sent here goes straight to the page that showed the code. -->
     <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
     <style>
       :root {
@@ -100,14 +101,43 @@
       #status:empty {
         display: none;
       }
+      #words {
+        width: min(92vw, 26rem);
+        padding: 8px 10px;
+        font: inherit;
+        font-size: 1rem;
+        border: 2px solid var(--ink);
+        border-radius: 12px 16px 10px 14px;
+        background: #fff;
+        resize: vertical;
+      }
+      #question {
+        font-family: "Covered By Your Grace", "Kalam", cursive;
+        font-size: 1.25rem;
+      }
+      #care {
+        max-width: 26rem;
+        padding: 10px 14px;
+        border: 2px solid var(--ink);
+        border-radius: 12px;
+        background: #fff7e6;
+      }
+      #care p {
+        margin-bottom: 8px;
+      }
     </style>
   </head>
   <body>
-    <h1>Draw your butterfly</h1>
-    <p>
+    <h1 id="title">Draw your butterfly</h1>
+    <p id="intro">
       Draw one wing and the other draws itself. Or take a photo of a drawing, or of your words in your own
       handwriting, and send that.
     </p>
+
+    <!-- from the cloud's code (Upload.js, skyCode): your words, and a drawing if you like -->
+    <p id="question" hidden></p>
+    <textarea id="words" maxlength="240" rows="3" placeholder="Tell them…" aria-label="What you'd tell them" hidden></textarea>
+    <p id="draw-too" class="small" hidden>Add a drawing too, if you like: it flies on your butterfly's wings.</p>
 
     <canvas id="pad" width="480" height="480" aria-label="Where you draw. The line down the middle is the butterfly's body."></canvas>
 
@@ -121,13 +151,25 @@
     </div>
     <button type="button" id="send">Send it to the meadow</button>
     <p id="status" role="status" aria-live="polite"></p>
-    <p class="small">Only the picture is sent, to the page that showed you the code. Nothing is kept on this phone.</p>
+
+    <!-- the same care as the box on the meadow's page (sketch.js, distress) -->
+    <section id="care" hidden>
+      <p><strong>Thank you for writing that. You don't have to carry it alone.</strong> In Canada, call or text <strong>9-8-8</strong>, any time. If you're in danger right now, call <strong>9-1-1</strong>.</p>
+      <div class="row">
+        <button type="button" id="care-send">Send it anyway</button>
+        <button type="button" id="care-keep">Keep it to myself</button>
+      </div>
+    </section>
+
+    <p class="small" id="privacy">Only the picture is sent, to the page that showed you the code. Nothing is kept on this phone.</p>
 
     <script>
       const pad = document.getElementById("pad");
       const pen = pad.getContext("2d");
       const SIZE = pad.width;
       const status = document.getElementById("status");
+      const send = document.getElementById("send");
+      const words = document.getElementById("words");
       const COLOURS = ["#101014", "#f4c64a", "#f2965a", "#d94b4b", "#6f8fe0", "#5aa06c", "#7a3b2e", "#b58ad6"];
       let colour = COLOURS[0];
       let mirror = true;
@@ -135,12 +177,22 @@
       let lines = []; // every line drawn, so it can be undone
       let photo = null;
 
+      // Two ways here: from the card a butterfly brings after someone writes (to and entry: a drawing for
+      // those words), or from the cloud's code (to only: words, and a drawing if they like).
       const params = new URLSearchParams(location.hash.slice(1));
       const to = params.get("to");
       const entry = params.get("entry");
-      if (!to || !entry) {
-        status.textContent = "This page needs the code the butterfly brought. Scan it again.";
-        document.getElementById("send").disabled = true;
+      const replying = !entry;
+      if (replying) {
+        document.getElementById("title").textContent = "Tell them";
+        document.getElementById("intro").textContent = "Someone is lying in the grass in a meadow, and they asked a question. What would you tell them?";
+        words.hidden = false;
+        document.getElementById("draw-too").hidden = false;
+        document.getElementById("privacy").textContent = "Only your words and your drawing are sent, to the meadow's page, with no name. Nothing is kept on this phone.";
+      }
+      if (!to) {
+        status.textContent = "This page needs the code from the meadow. Scan it again.";
+        send.disabled = true;
       }
 
       for (let c of COLOURS) {
@@ -238,8 +290,9 @@
         image.src = URL.createObjectURL(file);
       });
 
-      // the picture, without the guide line, a little smaller for the trip
+      // the picture, without the guide line, a little smaller for the trip (none if nothing's drawn)
       function picture() {
+        if (!lines.length && !photo) return null;
         redraw(false);
         let small = document.createElement("canvas");
         small.width = small.height = 320;
@@ -248,39 +301,115 @@
         return small.toDataURL("image/png");
       }
 
-      document.getElementById("send").addEventListener("click", () => {
-        if (!lines.length && !photo) {
-          status.textContent = "Draw something first.";
+      // --- the link to the meadow's page: made once, and again if it drops (a phone going to sleep) ---
+      let peer = null;
+      let conn = null;
+      let linking = null;
+      function link() {
+        if (conn?.open) return Promise.resolve(conn);
+        if (linking) return linking;
+        linking = new Promise((done, fail) => {
+          peer?.destroy();
+          peer = new Peer();
+          let timer = setTimeout(() => fail(new Error("no answer")), 20000);
+          peer.on("error", (e) => {
+            clearTimeout(timer);
+            fail(e);
+          });
+          peer.on("open", () => {
+            let c = peer.connect(to, { reliable: true });
+            c.on("open", () => {
+              clearTimeout(timer);
+              conn = c;
+              done(c);
+            });
+            c.on("data", answer);
+            c.on("close", () => (conn = null));
+          });
+        }).finally(() => (linking = null));
+        return linking;
+      }
+
+      let answerTimer = null;
+      function waiting(on) {
+        send.disabled = on;
+        clearTimeout(answerTimer);
+        if (on) answerTimer = setTimeout(() => {
+          status.textContent = "The meadow didn't answer. Is its page still open? Try again.";
+          send.disabled = false;
+        }, 20000);
+      }
+
+      // what the meadow's page says back
+      function answer(data) {
+        if (data?.type === "question") {
+          let q = document.getElementById("question");
+          q.textContent = "They're asking: \u201c" + data.text + "\u201d";
+          q.hidden = false;
           return;
         }
-        let send = document.getElementById("send");
-        send.disabled = true;
+        waiting(false);
+        if (data?.type === "got-it") {
+          if (replying) {
+            status.textContent = data.drawn ? "It's flying now, with your drawing on its wings. You can send another, or close this page." : "It's flying now. You can send another, or close this page.";
+            words.value = "";
+            lines = [];
+            photo = null;
+            redraw();
+            conn?.send({ type: "hello" }); // someone new may be asking now
+          } else status.textContent = "It's flying now. You can close this page.";
+        } else if (data?.type === "care") {
+          status.textContent = "";
+          document.getElementById("care").hidden = false;
+          document.getElementById("care").scrollIntoView({ block: "nearest" });
+        } else if (data?.type === "too-fast") status.textContent = "Your last one is still on its way. Wait a few seconds, then send this one.";
+        else if (data?.type === "empty") status.textContent = "Write something first.";
+        else status.textContent = "That didn't work. Try again?";
+      }
+
+      async function go(care = false) {
+        let message;
+        if (replying) {
+          let said = words.value.trim();
+          if (!said) {
+            status.textContent = "Write something first. A drawing can go with it.";
+            words.focus();
+            return;
+          }
+          message = { type: "reply", words: said, image: picture(), care };
+        } else {
+          let image = picture();
+          if (!image) {
+            status.textContent = "Draw something first.";
+            return;
+          }
+          message = { type: "drawing", entry, image };
+        }
+        document.getElementById("care").hidden = true;
         status.textContent = "Sending…";
-        let peer = new Peer();
-        let fail = (why) => {
-          status.textContent = why;
-          send.disabled = false;
-          peer.destroy();
-        };
-        let timer = setTimeout(() => fail("The meadow didn't answer. Is its page still open? Try again."), 20000);
-        peer.on("error", () => {
-          clearTimeout(timer);
-          fail("Couldn't reach the meadow. Is its page still open? Try again.");
-        });
-        peer.on("open", () => {
-          let conn = peer.connect(to, { reliable: true });
-          conn.on("open", () => conn.send({ type: "drawing", entry, image: picture() }));
-          conn.on("data", (data) => {
-            clearTimeout(timer);
-            if (data?.type === "got-it") {
-              status.textContent = "It's flying now. You can close this page.";
-              setTimeout(() => peer.destroy(), 1000);
-            } else fail("That didn't work. Try drawing it again?");
-          });
-        });
+        waiting(true);
+        try {
+          (await link()).send(message);
+        } catch {
+          waiting(false);
+          status.textContent = "Couldn't reach the meadow. Is its page still open? Try again.";
+        }
+      }
+
+      send.addEventListener("click", () => go());
+      document.getElementById("care-send").addEventListener("click", () => go(true));
+      document.getElementById("care-keep").addEventListener("click", () => {
+        document.getElementById("care").hidden = true;
+        words.value = "";
+        status.textContent = "It's kept with you. Thank you for being here.";
       });
 
       redraw();
+      // from the cloud: ask the meadow what the person in the grass is asking
+      if (replying && to) {
+        let ask = () => (window.Peer ? link().then((c) => c.send({ type: "hello" })).catch(() => {}) : setTimeout(ask, 200));
+        ask();
+      }
     </script>
   </body>
 </html>

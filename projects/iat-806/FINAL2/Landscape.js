@@ -351,6 +351,7 @@ class Landscape {
       if (!done) for (let picture of pictures(n)) picture?.remove(); // given up for a newer one (paint)
     }
     let old = pictures(this);
+    if (n.near) for (let thing of this.near || []) thing.stamp?.g.remove(); // new trees: the old ones' stamps go
     Object.assign(this, n);
     for (let picture of old) picture?.remove();
     this.paintedSize = width + "x" + height;
@@ -446,7 +447,7 @@ class Landscape {
     let spots = [{ x: side, y: height * 0.86, size: random(0.92, 1.06), turn: 1 }, { x: width - side, y: height * 0.87, size: random(0.8, 0.95), turn: -1 }];
     if (random() < 0.75) spots.push({ x: side + tall * random(0.18, 0.26), y: height * 0.8, size: random(0.52, 0.66), turn: 1 });
     if (random() < 0.45) spots.push({ x: width - side - tall * random(0.2, 0.28), y: height * 0.81, size: random(0.5, 0.62), turn: -1 });
-    let around = round(YAW_MAX * 3.5); // several for each turn, each way
+    let around = round(YAW_MAX * 2.5); // a few for each turn, each way (fewer than before: quicker)
     for (let k = 0; k < around; k++) {
       let out = (k + random(0.3, 0.9)) / around * YAW_MAX * panX();
       spots.push({ x: -out, y: height * random(0.8, 0.9), size: random(0.6, 1.05), turn: random() < 0.5 ? 1 : -1 });
@@ -456,7 +457,7 @@ class Landscape {
     // and the understory: small trees and bushes, all along the meadow, but never in front of the bench
     let reach = YAW_MAX * panX();
     let clear = max(150, width * 0.2);
-    for (let k = 0; k < round(8 + YAW_MAX * 8); k++) {
+    for (let k = 0; k < round(6 + YAW_MAX * 4); k++) {
       let x = random(-reach, width + reach);
       if (abs(x - width / 2) < clear) continue;
       spots.push({ x, y: height * random(0.83, 0.94), size: random(0.85, 1.15), turn: random() < 0.5 ? 1 : -1, under: true });
@@ -960,27 +961,23 @@ class Landscape {
     });
   }
 
-  // little flecks where ink and paint miss the low parts of the paper
+  // Little flecks where ink and paint miss the low parts of the paper: 420 x 420 of noise, made once and
+  // kept as a picture (assets/grain.png), so it's loaded rather than worked out pixel by pixel (that was
+  // a fifth of a second). It was made with:
+  //   for each pixel: dip = noise(x * 0.32, y * 0.32, 7) + random(-0.13, 0.13)
+  //                   alpha = dip > 0.66 ? 200 : dip > 0.57 ? 80 : 10
   makeGrain() {
-    let size = 420;
-    this.grain = createGraphics(size, size);
-    this.grain.pixelDensity(1);
-    this.grain.loadPixels();
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        let dip = noise(x * 0.32, y * 0.32, 7) + random(-0.13, 0.13);
-        this.grain.pixels[(y * size + x) * 4 + 3] = dip > 0.66 ? 200 : dip > 0.57 ? 80 : 10;
-      }
-    }
-    this.grain.updatePixels();
+    this.grain = new Image();
+    this.grain.src = "assets/grain.png";
   }
 
   // lets the paper through everything that's been drawn
   showGrain() {
+    if (!this.grain.complete || !this.grain.naturalWidth) return; // (still coming)
     let pen = drawingContext;
     pen.save();
     pen.globalCompositeOperation = "destination-out";
-    for (let x = 0; x < width; x += 420) for (let y = 0; y < height; y += 420) pen.drawImage(this.grain.elt, x, y, 420, 420);
+    for (let x = 0; x < width; x += 420) for (let y = 0; y < height; y += 420) pen.drawImage(this.grain, x, y, 420, 420);
     pen.restore();
   }
 
@@ -1084,29 +1081,14 @@ class Landscape {
     showSheet(this.hillWash, "multiply", paint);
     pop();
 
-    // the far range: thin and grey, only above the ranges in front
+    // the ranges' ink, drawn once (rangeInk), breathing with their paint
     push();
-    trace(drawingContext, this.above(this.skyline(up, ["near", "mid"])));
-    drawingContext.clip();
-    stroke(...INK, 120 * inkFade);
-    strokeWeight(1.5);
-    let far = this.range(w.far, up);
-    for (let k = 1; k < far.length; k++) if (far[k][0] > seen[0] && far[k - 1][0] < seen[1]) roughLine(...far[k - 1], ...far[k], 4, k + 50);
-    this.showSnow(w.far, w.snow * 1.05, at, seen, 180, false);
+    translate(0, base);
+    scale(1, up);
+    translate(0, -base);
+    let ranges = this.rangeInk();
+    image(ranges.g, ranges.x, ranges.y);
     pop();
-
-    // the middle range: a little stronger
-    push();
-    trace(drawingContext, this.above(this.ridge(up)));
-    drawingContext.clip();
-    stroke(...INK, 170 * inkFade);
-    strokeWeight(2.2);
-    let mid = this.range(w.mid, up);
-    for (let k = 1; k < mid.length; k++) if (mid[k][0] > seen[0] && mid[k - 1][0] < seen[1]) roughLine(...mid[k - 1], ...mid[k], 5, k + 120);
-    this.showSnow(w.mid, w.snow * 0.95, at, seen, 215, false);
-    pop();
-
-    this.showMountains(up, at, seen);
 
     // the lake: its paint, the far shore, and ripples drifting
     showSheet(this.waterWash, "multiply", paint);
@@ -1144,17 +1126,23 @@ class Landscape {
       let lean = wind(x) * 7;
       for (let [out, tall] of blades) line(x + out * 0.4, y, x + out + lean * (tall / 12), y - tall);
     }
+    // the trees and plants: each one a picture drawn once (a stamp), swayed as a whole by the wind
+    let stale = [];
     for (let thing of this.near) {
-      if (thing instanceof Plant) {
-        if (thing.x + fx + thing.half < 0 || thing.x + fx - thing.half > width) continue;
-        thing.show(this.light);
-        continue;
-      }
-      let half = thing.tall * (thing.sp.bush ? 1.2 : 0.6); // bushes are wider than they're tall
-      if (thing.x + fx + half < 0 || thing.x + fx - half > width) continue;
-      groundShadow(thing.x + thing.tall * 0.04, thing.y + 2, thing.tall * (thing.sp.bush ? 0.9 : 0.32), thing.tall * 0.035, this.light);
-      thing.show(this.light);
+      let [x0, , w] = this.stampBox(thing);
+      if (x0 + fx > width || x0 + w + fx < 0) continue;
+      if (!(thing instanceof Plant)) groundShadow(thing.x + thing.tall * 0.04, thing.y + 2, thing.tall * (thing.sp.bush ? 0.9 : 0.32), thing.tall * 0.035, this.light);
+      if (!thing.stamp) this.makeStamp(thing);
+      else if (thing.stamp.light !== this.light) stale.push(thing);
+      this.showStamp(thing);
     }
+    // more colour has come: the ones in sight are drawn again, a few each frame (the old ones stay up meanwhile)
+    let start = performance.now();
+    for (let thing of stale) {
+      if (performance.now() - start > 6) break;
+      this.makeStamp(thing);
+    }
+    this.forgetStamps(fx);
 
     // a flower for everything anyone has written: it starts growing as soon as it's sent, and is open by
     // the time its butterfly comes to live on it
@@ -1162,6 +1150,85 @@ class Landscape {
       let { x, y } = butterfly.flower();
       let t = calm ? 1 : constrain((frameCount - butterfly.sownAt) / 240, 0, 1);
       this.showFlower(x, y, (butterfly.entry.spot || 0) % 4, butterfly.entry.hue, t * t * (3 - 2 * t));
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Stamps. Drawing a tree's hundreds of pen strokes every frame was most of the time a frame took, so each
+  // tree and plant close by is drawn once, with no wind, into its own picture, and every frame only that
+  // picture is shown, leaning with the wind (Tree.js, wind) and springing when it's shaken. It's drawn
+  // again when the colour changes. The ones far out of sight are let go, so the memory stays bounded.
+  // ---------------------------------------------------------------------------
+  // the part of the near layer a thing's stamp covers: [x, y, w, h]
+  stampBox(thing) {
+    if (thing.box) return thing.box;
+    if (thing instanceof Plant) {
+      let half = thing.half * 1.35 + 14;
+      let up = thing.tall * 1.6 + 24;
+      return (thing.box = [thing.x - half, thing.y - up, half * 2, up + 16 * thing.s]);
+    }
+    let half = thing.tall * (thing.sp.bush ? 1.25 : 0.66) + 10; // bushes are wider than they're tall
+    let up = thing.tall * 1.08 + 14;
+    return (thing.box = [thing.x - half, thing.y - up, half * 2, up + 20]);
+  }
+
+  // draws the thing into its stamp: p5's drawing is pointed at the stamp's picture while it draws, so the
+  // thing draws itself exactly as it would on the view
+  makeStamp(thing) {
+    if (!(thing instanceof Plant)) this.ready(thing); // its watercolour first
+    let [x0, y0, w, h] = this.stampBox(thing);
+    let s = thing.stamp;
+    if (!s) {
+      let g = createGraphics(ceil(w), ceil(h));
+      g.pixelDensity(Math.min(1.5, window.devicePixelRatio || 1)); // ink, so sharper than the paint, but not 2x: memory
+      s = thing.stamp = { g, pixels: g.width * g.height * g.pixelDensity() ** 2 };
+    } else s.g.clear();
+    let app = p5.instance;
+    let view = app._renderer;
+    let windy = calm;
+    calm = true; // no wind, no shaking: it's swayed as a whole when it's shown
+    app._renderer = s.g._renderer;
+    try {
+      push();
+      translate(-x0, -y0);
+      thing.show(this.light);
+      pop();
+    } finally {
+      app._renderer = view;
+      calm = windy;
+    }
+    s.light = this.light;
+  }
+
+  // shows the stamp, leaning: a tree's top moves with the wind (a shear, so its foot stays put), a plant
+  // turns about its foot
+  showStamp(thing) {
+    let s = thing.stamp;
+    s.used = frameCount;
+    let [x0, y0, w, h] = this.stampBox(thing);
+    let pen = drawingContext;
+    pen.save();
+    pen.translate(thing.x, thing.y);
+    if (thing instanceof Plant) pen.rotate(thing.lean());
+    else if (!calm) pen.transform(1, 0, -((wind(thing.x) - 0.2) * 0.04 + thing.shaking() * 0.05), 1, 0, 0);
+    pen.drawImage(s.g.elt, x0 - thing.x, y0 - thing.y, w, h);
+    pen.restore();
+  }
+
+  // lets go of the stamps furthest out of sight once there are too many pixels in them
+  forgetStamps(fx) {
+    if (frameCount % 30) return;
+    let kept = this.near.filter((t) => t.stamp);
+    let total = kept.reduce((sum, t) => sum + t.stamp.pixels, 0);
+    if (total < 40e6) return;
+    let middle = width / 2 - fx;
+    kept.sort((a, b) => abs(b.x - middle) - abs(a.x - middle));
+    for (let t of kept) {
+      if (total < 28e6) break;
+      if (t.stamp.used === frameCount) continue; // in sight
+      total -= t.stamp.pixels;
+      t.stamp.g.remove();
+      t.stamp = null;
     }
   }
 
@@ -1176,6 +1243,60 @@ class Landscape {
 
   peaks(points) {
     return this.remember(points, "peaks", () => majorPeaks(points));
+  }
+
+  // The three ranges' pen work (and their snow), all the way round, drawn once into one picture for each
+  // view and size: it was most of what the far layer took each frame. Shown breathing (showBack).
+  rangeInk() {
+    let w = this.world;
+    let key = w.who + " " + w.name + " " + width + "x" + height;
+    if (this.ranges?.key === key) return this.ranges;
+    this.ranges?.g.remove();
+    let [X0, X1] = [-this.padX(), width + this.padX()];
+    let top = -this.padY();
+    let g = createGraphics(ceil(X1 - X0), ceil(this.horizon() - top + 12));
+    g.pixelDensity(1); // far off, in the fog, and very wide
+    let app = p5.instance;
+    let view = app._renderer;
+    let [fade, seenBefore] = [inkFade, this.view];
+    app._renderer = g._renderer;
+    try {
+      push();
+      translate(-X0, -top);
+      strokeJoin(ROUND);
+      strokeCap(ROUND);
+      inkFade = FOG;
+      this.view = null; // all of it, not only what's in sight
+      let at = (p) => this.at(p);
+      let seen = [X0, X1];
+      // the far range: thin and grey, only above the ranges in front
+      push();
+      trace(drawingContext, this.above(this.skyline(1, ["near", "mid"])));
+      drawingContext.clip();
+      stroke(...INK, 120 * inkFade);
+      strokeWeight(1.5);
+      let far = this.range(w.far);
+      for (let k = 1; k < far.length; k++) roughLine(...far[k - 1], ...far[k], 4, k + 50);
+      this.showSnow(w.far, w.snow * 1.05, at, seen, 180, false);
+      pop();
+      // the middle range: a little stronger
+      push();
+      trace(drawingContext, this.above(this.ridge()));
+      drawingContext.clip();
+      stroke(...INK, 170 * inkFade);
+      strokeWeight(2.2);
+      let mid = this.range(w.mid);
+      for (let k = 1; k < mid.length; k++) roughLine(...mid[k - 1], ...mid[k], 5, k + 120);
+      this.showSnow(w.mid, w.snow * 0.95, at, seen, 215, false);
+      pop();
+      this.showMountains(1, at, seen);
+      pop();
+    } finally {
+      app._renderer = view;
+      inkFade = fade;
+      this.view = seenBefore;
+    }
+    return (this.ranges = { key, g, x: X0, y: top });
   }
 
   // snow and ice on the high peaks of a range. fade: how white. edged: whether the pen goes round it.

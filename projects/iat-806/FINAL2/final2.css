@@ -691,6 +691,101 @@ body.intro #walking {
   display: none;
 }
 
+/* the cloud with the code in it, top left of the view (Upload.js, skyCode): light and soft, drifting a
+   little, with the code crisp in the middle so a phone can read it */
+#sky-qr {
+  position: absolute;
+  z-index: 3;
+  left: 14px;
+  top: 10px;
+  width: 172px;
+  padding: 34px 26px 30px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+  animation: sky-qr-drift 14s ease-in-out infinite alternate;
+  pointer-events: none; /* the view under it can still be dragged; the link is for keyboards */
+}
+
+#sky-qr .puff {
+  position: absolute;
+  inset: -6px -14px -10px;
+  width: calc(100% + 28px);
+  height: calc(100% + 16px);
+  overflow: visible;
+  filter: blur(1.5px) drop-shadow(0 6px 10px rgba(120, 132, 168, 0.22));
+}
+
+#sky-qr .puff path {
+  fill: rgba(255, 255, 255, 0.86);
+  stroke: rgba(16, 16, 20, 0.28);
+  stroke-width: 1.6;
+}
+
+#sky-qr canvas {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  border-radius: 10px;
+  image-rendering: pixelated;
+  opacity: 0;
+  transition: opacity 0.8s ease;
+}
+
+#sky-qr.ready canvas {
+  opacity: 1;
+}
+
+#sky-qr p {
+  position: relative;
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.25;
+  color: #2c2c36;
+}
+
+#sky-qr a:focus {
+  position: relative;
+  width: auto;
+  height: auto;
+  clip: auto;
+  margin: 0;
+  pointer-events: auto;
+  font-size: 0.72rem;
+}
+
+@keyframes sky-qr-drift {
+  from {
+    transform: translate(0, 0);
+  }
+  to {
+    transform: translate(10px, 4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #sky-qr {
+    animation: none;
+  }
+}
+
+body.intro #sky-qr {
+  display: none !important;
+}
+
+@media (max-width: 899px) {
+  #sky-qr {
+    width: 132px;
+    padding: 26px 18px 22px;
+  }
+  #sky-qr canvas {
+    width: 88px;
+    height: 88px;
+  }
+}
+
 .carrier.keep {
   width: min(22rem, 80%);
 }

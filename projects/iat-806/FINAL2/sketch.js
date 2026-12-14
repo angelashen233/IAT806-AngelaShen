@@ -25,7 +25,7 @@ let calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 let cam = { yaw: 0, pitch: 0, toYaw: 0, toPitch: 0, walk: 1, toWalk: 1 };
 
 // --- walking forward ---------------------------------------------------------
-// You can walk forward into the view (and back), or zoom in: the + and âˆ’ buttons, the + and âˆ’ keys, or
+// You can walk forward into the view (and back), or zoom in: the + and − buttons, the + and − keys, or
 // pinching on a trackpad. Each layer comes closer by how near it is: the grass and the trees close by grow
 // fast, the forest round the clearing less, and the mountains and clouds hardly at all, the way they do
 // when you really walk towards them. walk: 1 where you started, up to WALK_MAX.
@@ -213,7 +213,7 @@ let moments = [
   {
     says: "Sometimes I don't see the point of any of it.",
     choices: [
-      ["Are you thinking about suicide?", "Ã¢â‚¬Â¦Sometimes. I was scared to say it.", "Asking directly is all right. A review of the research found no significant rise in suicidal thoughts from being asked, and talking may even reduce them."],
+      ["Are you thinking about suicide?", "…Sometimes. I was scared to say it.", "Asking directly is all right. A review of the research found no significant rise in suicidal thoughts from being asked, and talking may even reduce them."],
       ["But you have so much to live for!", "I know. That makes me feel worse.", "Giving someone your reasons can feel like an argument. Listen for theirs instead."],
       ["That sounds really heavy. I'm glad you told me.", "Thanks for not panicking.", "Staying calm and listening helps them keep talking. The next step is to ask directly about suicide, so you know how to help."],
     ],
@@ -547,7 +547,7 @@ function showChips() {
       chip.textContent = idea;
       chip.addEventListener("click", () => {
         let box = el("inspires");
-        box.placeholder = "MaybeÃ¢â‚¬Â¦ " + idea.charAt(0).toLowerCase() + idea.slice(1);
+        box.placeholder = "Maybe… " + idea.charAt(0).toLowerCase() + idea.slice(1);
         box.focus();
       });
       return chip;
@@ -598,15 +598,24 @@ function clean(id) {
   return el(id).value.trim().replace(/\s+/g, " ");
 }
 
-function share() {
-  let inspires = clean("inspires");
+// What someone tells them becomes a butterfly. Typed in the box here, or sent from a phone through the
+// cloud with the code in it (Upload.js, fromPhone: from.phone, and from.picture if they drew one).
+function share(text = clean("inspires"), from = {}) {
+  let inspires = text;
   if (!inspires) return;
   let entry = garden.add("", inspires, askNow());
+  if (from.picture) Upload.keep(entry, from.picture); // drawn on the phone: it flies with the words from the start
   butterflies.push(new Butterfly(entry, true));
   repaint(true); // more colour, painted while the view keeps moving
   window.Music?.duck(false);
   window.Music?.cue("send");
   post("you", inspires);
+  if (from.phone) {
+    // (someone else may be looking round the view here: it isn't turned for them)
+    chat("note", from.picture ? "Someone sent this from their phone, with a drawing. Its butterfly is on its way." : "Someone sent this from their phone. Its butterfly is on its way.");
+    updatePage();
+    return;
+  }
   chat("note", "Your butterfly is on its way to them, with your sand.");
   // then they can draw it themselves, on their phone or from a picture (Upload.js)
   chatQueue = chatQueue.then(() => Upload.offer(entry));
@@ -687,8 +696,8 @@ function showMoment(number) {
   let done = number === moments.length;
   el("practice-step").textContent = done ? "The next morning" : "Moment " + (number + 1) + " of " + moments.length;
   el("practice-says").textContent = done
-    ? "Ã¢â‚¬Å“I talked to someone, and I'm seeing them again this week. Are you still free for breakfast?Ã¢â‚¬Â"
-    : "Ã¢â‚¬Å“" + moments[number].says + "Ã¢â‚¬Â";
+    ? "“I talked to someone, and I'm seeing them again this week. Are you still free for breakfast?”"
+    : "“" + moments[number].says + "”";
   el("practice-answer").replaceChildren();
   el("practice-next").hidden = !done;
   el("practice-next").textContent = done ? "Practise again" : number === moments.length - 1 ? "The next morning" : "Next moment";
@@ -706,7 +715,7 @@ function showMoment(number) {
       button.addEventListener("click", () => {
         let they = document.createElement("p");
         let because = document.createElement("p");
-        they.textContent = "Ã¢â‚¬Å“" + reply + "Ã¢â‚¬Â";
+        they.textContent = "“" + reply + "”";
         because.textContent = why;
         because.className = "help";
         button.classList.add("seen");
@@ -833,7 +842,8 @@ function setUpPage() {
   });
   el("breathe").addEventListener("click", () => breathe(!breathing));
   el("care-private").addEventListener("click", clearForm);
-  el("care-share").addEventListener("click", share);
+  el("care-share").addEventListener("click", () => share());
+  Upload.skyCode(); // the cloud with the code in it, for sending from a phone (Upload.js)
 
   showMoment(0);
   setUpDiary();
@@ -870,7 +880,7 @@ function setUpPage() {
 
   el("save").addEventListener("click", () => {
     let link = document.createElement("a");
-    link.href = URL.createObjectURL(new Blob(["Ã¯Â»Â¿" + garden.asText()], { type: "text/plain;charset=utf-8" }));
+    link.href = URL.createObjectURL(new Blob(["﻿" + garden.asText()], { type: "text/plain;charset=utf-8" }));
     link.download = "butterflies.txt";
     link.click();
   });

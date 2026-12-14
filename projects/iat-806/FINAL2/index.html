@@ -17,6 +17,8 @@
     <link rel="stylesheet" href="final2.css" />
 
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <!-- the paper's grain, made once and kept as a picture (Landscape.js, makeGrain) -->
+    <link rel="preload" href="assets/grain.png" as="image" />
 
     <!-- deferred: they download together while the page is shown, then run in this order. Intro.js is
          first, so Begin and Skip work before p5 (about 1 MB) has arrived. -->
@@ -112,6 +114,17 @@
           <button type="button" id="walk-out" aria-label="Step back (zoom out)" title="Step back (−)">−</button>
         </div>
         <button type="button" id="keep-view" aria-label="Keep this view: save it as a picture">Keep this view</button>
+
+        <!-- a light cloud with a QR code in it, there all the time: scan it to send your words, and a
+             drawing, from your phone. Several people can at once (Upload.js, skyCode; draw.html) -->
+        <aside id="sky-qr" aria-label="Send yours from your phone" hidden>
+          <svg class="puff" viewBox="0 0 220 200" aria-hidden="true">
+            <path d="M44,150 C14,150 6,118 30,104 C18,74 48,54 70,66 C76,30 128,22 142,54 C164,36 198,52 190,84 C214,92 214,130 190,138 C196,160 170,172 152,160 C136,178 96,178 84,160 C70,170 46,166 44,150 Z" />
+          </svg>
+          <canvas id="sky-qr-code" role="img" aria-label="A QR code: scan it with your phone's camera"></canvas>
+          <p id="sky-qr-words">Scan to tell them from your phone: words, a drawing, or both.</p>
+          <a id="sky-qr-link" class="visually-hidden" target="_blank" rel="noopener">Open the phone page here</a>
+        </aside>
 
         <!-- where you write: in the meadow, under them -->
         <form id="form">

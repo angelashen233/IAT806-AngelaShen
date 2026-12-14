@@ -6,14 +6,20 @@
 //
 // The QR code only works when this page is on the web (for example GitHub Pages), so the phone can open
 // it too. Opened from a file or from localhost, only "choose a picture" is offered.
+//
+// There's also a cloud with a QR code in it, up in the view all the time (skyCode, below): anyone can
+// scan it and send their words and a drawing from their phone, several people at once.
 
 const Upload = (() => {
   const PEERJS = "https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js";
   const QR = "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js";
   const SIZE = 240; // the picture is kept this big: enough to read handwriting, small enough to save
+  const LONGEST = 240; // as long as the box on the page allows (index.html, #inspires)
   let peer = null;
   let waiting = new Map(); // entry id -> the chat message offering to draw it
-  let online = /^https?:$/.test(location.protocol) && !/^(localhost|127\.|\[::1\]|0\.0\.0\.0)/.test(location.hostname);
+  // (?qr shows the sky's code even from this computer, for trying it out: a phone on the same Wi-Fi can
+  // open the page by this computer's address, 192.168..., which counts as online anyway)
+  let online = (/^https?:$/.test(location.protocol) && !/^(localhost|127\.|\[::1\]|0\.0\.0\.0)/.test(location.hostname)) || new URLSearchParams(location.search).has("qr");
 
   function load(src) {
     return new Promise((done, fail) => {
@@ -31,9 +37,15 @@ const Upload = (() => {
     if (peer) return peer.id ? peer : new Promise((done) => peer.on("open", () => done(peer)));
     await load(PEERJS);
     peer = new Peer("bench-" + Math.random().toString(36).slice(2, 10));
+    peer.on("disconnected", () => setTimeout(() => peer.disconnected && !peer.destroyed && peer.reconnect(), 2000)); // keeps the same code working
     peer.on("connection", (conn) => {
       conn.on("data", async (data) => {
         if (data?.type === "want-view") return conn.send(kept ? { type: "view", image: kept } : { type: "no-view" }); // keep.html
+        if (data?.type === "hello") return conn.send({ type: "question", text: askNow() }); // a phone from the sky's code (draw.html)
+        if (data?.type === "reply") {
+          replies = replies.then(() => fromPhone(conn, data)).catch(() => conn.send({ type: "not-a-picture" }));
+          return;
+        }
         if (!data || data.type !== "drawing" || !waiting.has(data.entry)) return;
         let ok = await receive(data.entry, data.image);
         conn.send({ type: ok ? "got-it" : "not-a-picture" });
@@ -73,15 +85,20 @@ const Upload = (() => {
     });
   }
 
+  // keeps a prepared picture with its words
+  function keep(entry, picture) {
+    entry.drawing = picture;
+    // every third picture floats up into the sky as a cloud of its own instead (Landscape.js)
+    entry.asCloud = garden.entries.filter((e) => e.drawing).length % 3 === 0;
+    garden.save(); // if the browser won't keep it, it still flies for this visit
+  }
+
   async function receive(id, image) {
     let picture = await prepare(image);
     if (!picture) return false;
     let entry = garden.entries.find((e) => e.id === id);
     if (!entry) return false;
-    entry.drawing = picture;
-    // every third picture floats up into the sky as a cloud of its own instead (Landscape.js)
-    entry.asCloud = garden.entries.filter((e) => e.drawing).length % 3 === 0;
-    garden.save(); // if the browser won't keep it, it still flies for this visit
+    keep(entry, picture);
     let message = waiting.get(id);
     waiting.delete(id);
     message?.remove();
@@ -189,6 +206,61 @@ const Upload = (() => {
   }
 
   // ---------------------------------------------------------------------------------------------
+  // The cloud with a code in it. A light cloud near the top of the view holds a QR code, there the whole
+  // time, so nobody has to type at this computer: scanning it opens draw.html on their phone, which asks
+  // this page what the person in the grass is asking, and sends back their words, and a drawing if they
+  // made one. Any number of phones can have it open at once: their replies are taken one at a time, in
+  // the order they come, each its own butterfly.
+  let replies = Promise.resolve();
+  let lastFrom = new Map(); // which phone (its link's id) last sent, and when: not more than one every few seconds
+
+  async function fromPhone(conn, data) {
+    let words = typeof data.words === "string" ? data.words.trim().replace(/\s+/g, " ").slice(0, LONGEST) : "";
+    if (!words) return conn.send({ type: "empty" });
+    if (Date.now() - (lastFrom.get(conn.peer) || 0) < 8000) return conn.send({ type: "too-fast" });
+    // the same care as the box on this page: if it sounds like they're struggling, their phone offers help
+    // first, and they choose whether to send it (sketch.js, distress)
+    if (!data.care && distress.test(words)) return conn.send({ type: "care" });
+    let picture = data.image ? await prepare(data.image) : null;
+    lastFrom.set(conn.peer, Date.now());
+    share(words, { phone: true, picture });
+    conn.send({ type: "got-it", drawn: !!picture });
+  }
+
+  // the code, drawn module by module in soft ink on the white of the cloud
+  function drawCode(canvas, text) {
+    let code = qrcode(0, "M");
+    code.addData(text);
+    code.make();
+    let n = code.getModuleCount();
+    let cell = 4;
+    let quiet = 3; // the white border a scanner needs round it
+    canvas.width = canvas.height = (n + quiet * 2) * cell;
+    let pen = canvas.getContext("2d");
+    pen.fillStyle = "rgba(255,255,255,0.96)";
+    pen.fillRect(0, 0, canvas.width, canvas.height);
+    pen.fillStyle = "#23232c";
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (code.isDark(r, c)) pen.fillRect((c + quiet) * cell, (r + quiet) * cell, cell, cell);
+  }
+
+  async function skyCode() {
+    let cloud = el("sky-qr");
+    cloud.hidden = !online;
+    if (!online) return;
+    try {
+      let [p] = await Promise.all([listen(), load(QR)]);
+      let link = new URL("draw.html", location.href);
+      link.search = "";
+      link.hash = new URLSearchParams({ to: p.id }).toString();
+      drawCode(el("sky-qr-code"), link.href);
+      el("sky-qr-link").href = link.href;
+      cloud.classList.add("ready");
+    } catch {
+      el("sky-qr-words").textContent = "The phone link isn't working right now. You can still write below.";
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------------
   // Keeping the view: the whole scene as it is now, every butterfly and flower in it, as a picture. A
   // butterfly brings a card with another QR code: the phone opens keep.html, which asks this page for the
   // picture (the same way drawings come here, the other way round), and shows it to be saved. Or it can be
@@ -275,5 +347,5 @@ const Upload = (() => {
     close.focus();
   }
 
-  return { offer, keepView };
+  return { offer, keepView, skyCode, keep };
 })();

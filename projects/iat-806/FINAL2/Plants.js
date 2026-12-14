@@ -205,15 +205,20 @@ class Plant {
     this.shook = frameCount;
   }
 
+  // how far it leans right now: with the wind, and springing back and forth when it's been clicked
+  lean() {
+    let age = frameCount - (this.shook ?? -1e6);
+    let spring = calm || age > 90 ? 0 : sin(age * 0.5) * exp(-age / 22) * 0.3;
+    return this.name === "fallen log" ? spring * 0.08 : (calm ? 0 : sin(frameCount * 0.03 + this.x * 0.03) * wind(this.x) * 0.06) + spring;
+  }
+
+  // (drawn once, with no wind, into its stamp: Landscape.js, makeStamp, which leans it as it's shown)
   show(light) {
     let r = this.r;
     groundShadow(this.x, this.y + 1, this.half * 1.2, 7 * this.s, light);
     push();
     translate(this.x, this.y);
-    let age = frameCount - (this.shook ?? -1e6);
-    let spring = calm || age > 90 ? 0 : sin(age * 0.5) * exp(-age / 22) * 0.3;
-    let lean = this.name === "fallen log" ? spring * 0.08 : (calm ? 0 : sin(frameCount * 0.03 + this.x * 0.03) * wind(this.x) * 0.06) + spring;
-    rotate(lean);
+    rotate(this.lean());
     scale(this.s * this.turn, this.s);
     strokeCap(ROUND);
     strokeJoin(ROUND);
@@ -510,13 +515,13 @@ function growPlants(trees, forest, reach) {
   let clear = (x) => abs(x - sitter.x()) > 190 * sitter.size();
   for (let tree of trees) {
     if (tree.sp.bush) continue;
-    let many = floor(random(1, 4));
+    let many = floor(random(1, 3));
     for (let k = 0; k < many; k++) {
       let x = tree.x + random([-1, 1]) * tree.tall * random(0.03, 0.14);
       if (clear(x)) plants.push(new Plant(pickPlant("trunk", forest), x, tree.y + random(2, 10), size * random(0.8, 1.15)));
     }
   }
-  for (let x = -reach; x < width + reach; x += random(50, 130)) {
+  for (let x = -reach; x < width + reach; x += random(90, 200)) {
     if (clear(x)) plants.push(new Plant(pickPlant("water", forest), x, height * random(0.668, 0.7), size * random(0.7, 0.95)));
   }
   // fallen logs, mossy, here and there along the edge of the trees, all the way round
@@ -524,7 +529,7 @@ function growPlants(trees, forest, reach) {
     let y = height * random(0.8, 0.9);
     if (abs(x - sitter.x()) > 300 * sitter.size() && abs(x - width / 2) > 160) plants.push(new Plant("fallen log", x, y, size * random(0.85, 1.2)));
   }
-  for (let x = -reach; x < width + reach; x += random(60, 150)) {
+  for (let x = -reach; x < width + reach; x += random(110, 240)) {
     if (clear(x)) plants.push(new Plant(pickPlant("meadow", forest), x, height * random(0.76, 0.95), size * random(0.85, 1.2)));
   }
   return plants;

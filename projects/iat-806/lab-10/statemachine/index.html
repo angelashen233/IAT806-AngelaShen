@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lab 10 — The state machine, from class — Angela Shen</title>
+    <link rel="icon" type="image/png" href="../../../../Image/Icon/favicon-32.png" />
+    <link rel="apple-touch-icon" href="../../../../Image/Icon/favicon-180.png" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;700&display=swap" rel="stylesheet" />
+
+    <!-- Four folders deep, so four levels up to the stylesheet -->
+    <link rel="stylesheet" href="../../../../style.css" />
+
+    <!-- p5.js, version 2.3.3 -->
+    <script src="https://cdn.jsdelivr.net/npm/p5@2.3.3/lib/p5.min.js"></script>
+    <script src="sketch.js"></script>
+  </head>
+  <body>
+    <header>
+      <a class="site-name" href="../../../../index.html">Angela Shen</a>
+      <nav>
+        <a href="../../../../index.html">Home</a>
+        <a href="../../../../about.html">About</a>
+        <a href="../../../index.html">Projects</a>
+      </nav>
+    </header>
+
+    <main>
+      <a class="back" href="../index.html">&larr; Lab 10</a>
+
+      <h1>The state machine, from class</h1>
+      <p class="tagline">
+        Where Lab 10 started. Move the mouse near the creatures and they chase it; click near them and they turn red
+        and run.
+      </p>
+
+      <!-- The canvas p5 creates gets placed right here. -->
+      <div id="sketch-holder"></div>
+
+      <h2>Notes</h2>
+      <p>
+        This is the in-class sketch before we cleaned it up. It already uses states (wandering, chasing, fleeing),
+        but brave and timid creatures are told apart with <code>if (this.type === "brave")</code> checks all
+        through <code>update()</code> and <code>show()</code>, and they only ever react to the mouse. In
+        <a href="../index.html">Lab 10</a> those checks became personality classes, and the mouse became a target
+        that <code>draw()</code> hands to each creature.
+      </p>
+    </main>
+
+    <footer>
+      <p><a href="../index.html">&larr; Back to Lab 10</a></p>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lab 10 — Angela Shen</title>
+    <link rel="icon" type="image/png" href="../../../Image/Icon/favicon-32.png" />
+    <link rel="apple-touch-icon" href="../../../Image/Icon/favicon-180.png" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;700&display=swap" rel="stylesheet" />
+
+    <!-- Three folders deep, so three levels up to the stylesheet -->
+    <link rel="stylesheet" href="../../../style.css" />
+
+    <!-- the buttons that choose what a click in the pond does (sketch.js finds them by data-mode) -->
+    <style>
+      .pond-modes {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin: 1rem 0 0.75rem;
+      }
+      .pond-modes button {
+        font: inherit;
+        font-size: 0.95rem;
+        padding: 0.4rem 1rem;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: var(--paper);
+        color: var(--ink);
+        cursor: pointer;
+      }
+      .pond-modes button:hover {
+        border-color: var(--accent);
+      }
+      .pond-modes button[aria-pressed="true"] {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+      }
+    </style>
+
+    <!-- p5.js, version 2.3.3 -->
+    <script src="https://cdn.jsdelivr.net/npm/p5@2.3.3/lib/p5.min.js"></script>
+
+    <!-- the personalities first: sketch.js uses them -->
+    <script src="personalities.js"></script>
+    <script src="sketch.js"></script>
+  </head>
+  <body>
+    <header>
+      <a class="site-name" href="../../../index.html">Angela Shen</a>
+      <nav>
+        <a href="../../../index.html">Home</a>
+        <a href="../../../about.html">About</a>
+        <a href="../../index.html">Projects</a>
+      </nav>
+    </header>
+
+    <main>
+      <a class="back" href="../index.html">&larr; IAT 806</a>
+
+      <h1>Lab 10 — Designing for Change</h1>
+      <p class="tagline">
+        A pond of fish. Move the mouse near them and they swim after it. Choose what a click does: pet a fish, drop
+        food, or make a splash. Nothing here scares them.
+      </p>
+
+      <!-- what a click in the pond does. sketch.js finds these by data-mode; keys 1, 2 and 3 do the same. -->
+      <div class="pond-modes" role="group" aria-label="What a click in the pond does">
+        <button type="button" data-mode="pet" aria-pressed="true">1 · Pet</button>
+        <button type="button" data-mode="feed" aria-pressed="false">2 · Feed</button>
+        <button type="button" data-mode="splash" aria-pressed="false">3 · Splash</button>
+      </div>
+
+      <!-- The canvas p5 creates gets placed right here. -->
+      <div id="sketch-holder"></div>
+
+      <p>
+        Keys: <strong>F</strong> drops a flake of food, <strong>C</strong> gives every fish a new personality,
+        <strong>M</strong> mutes the bubbles, and <strong>R</strong> starts the levels again.
+      </p>
+
+      <h2>What I added</h2>
+      <p>
+        <strong>Happy (a new state).</strong> When you pet a fish, or it eats, it's happy for about two seconds: it
+        wiggles where it is, smiles and blushes, and blows a bubble. A petted fish's bubble always has an affirmation
+        in it, like "You matter."; a fed fish's sometimes does.
+      </p>
+      <p>
+        <strong>Dizzy (a new state).</strong> A splash makes the fish nearby dart away, each personality at its own
+        speed. Once a fish is far enough away, it doesn't go straight back to wandering. For about two seconds it
+        swims round in little wobbly loops, its eye rolling and stars circling over it, and it won't follow anything.
+        Then it wanders again.
+      </p>
+      <p>
+        <strong>Food (reacting to something else).</strong> In feed mode, a click drops a few flakes, and F drops one
+        where the mouse is. Each fish swims for whichever is closer, the food or the mouse, and eats the food when it
+        reaches it. Only <code>draw()</code> had to change: it picks each fish's target, and the fish doesn't know
+        what that target is.
+      </p>
+      <p>
+        <strong>The Orbiter (a new personality).</strong> A small purple fish that never touches what it's
+        following: it circles round it, like a little moon. It's one new class in <code>personalities.js</code> and
+        one word in <code>randomPersonality()</code>; <code>sketch.js</code> didn't need to change for it. Brave
+        fish (yellow) chase fast and dart off slowly; timid fish (blue) chase slowly and dart off fast.
+      </p>
+      <p>
+        <strong>The fish and the clam.</strong> The fish have a real fish shape, darker on the back and pale
+        underneath, with scales, see-through fins and a forked tail that bends as they swim. The Orbiter is a little
+        striped angelfish. Every fish also looks a little different: its own tail (forked, round or fan), pattern
+        (spots, a band, lines or two-tone), shape and colour. Four kinds of seaweed sway on the sand: green
+        strands, tall kelp with leafy blades and little floats, clumps of sea grass, and feathery red seaweed that
+        branches and branches again. On the sand, a clam slowly opens and closes to show its pearl. A splash snaps it shut, and petting it opens it so the pearl can blow you an affirmation.
+      </p>
+      <p>
+        <strong>3 levels.</strong> A panel in the corner gives you a goal: feed the fish 5 times, then pet 5
+        different fish, then make 5 fish happy at the same time. Each level celebrates with a burst of bubbles when
+        it's done, and R starts again.
+      </p>
+      <p>
+        <strong>Food that falls.</strong> The food starts still and gravity speeds it up, but the water's drag
+        holds it back, so it soon sinks slowly and steadily, swaying like a flake.
+      </p>
+      <p>
+        <strong>Bubbles you can hear.</strong> The bubbles look like real ones (clear in the middle, a bright rim,
+        a shine and a faint rainbow edge, wobbling and growing as they rise), and they make a soft bloop, made in
+        the browser with no sound files. Press M to mute.
+      </p>
+      <p>
+        <strong>Bonus.</strong> Each personality has its own size as well as its own colour (brave fish are
+        biggest, orbiters smallest), and pressing C gives every fish a new personality while it runs. Each fish
+        keeps its own tail and pattern when its personality changes.
+      </p>
+
+      <h2>Where it started</h2>
+      <p>
+        The state machine from class, before the cleanup: circles instead of fish, with states, but brave and timid
+        told apart with ifs, and the mouse as the only thing they react to.
+      </p>
+      <nav>
+        <a href="statemachine/index.html">The state machine, from class</a>
+      </nav>
+    </main>
+
+    <footer>
+      <p><a href="../index.html">&larr; Back to IAT 806</a></p>
+    </footer>
+  </body>
+</html>
