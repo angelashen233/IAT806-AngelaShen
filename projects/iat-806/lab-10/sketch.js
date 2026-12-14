@@ -414,6 +414,8 @@ function branch(x, y, len, angle, depth, seed) {
   }
 }
 
+// BUBBLES: reference: Goubet, V. Bubble (Python, OpenGL and Vispy), https://github.com/VictorGoubet/Bubble,
+// a simulation of bubbles that move, collide and split. None of its code is used here.
 // BUBBLES: one bubble, drawn to look like a real one. It's clear in the middle with a bright rim (you see
 // through air, but light bounces off its edge), it has a soft shine at the top and a small one at the
 // bottom, a faint rainbow along its edge, and it wobbles a little. rx and ry are its width and height

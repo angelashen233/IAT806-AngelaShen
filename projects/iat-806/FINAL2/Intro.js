@@ -33,6 +33,10 @@ const ASKING = [
 ];
 
 // the questions a visitor answers: each new person on the bench asks one of them (sketch.js, askNow())
+// Why these: "Having a purpose in life is one of the most fundamental human needs." Thinking about what you
+// value and love is the first step of "life crafting". Schippers, M. C., & Ziegler, N. (2019). Life crafting as
+// a way to find purpose and meaning in life. Frontiers in Psychology, 10, 2778.
+// https://doi.org/10.3389/fpsyg.2019.02778 (https://pmc.ncbi.nlm.nih.gov/articles/PMC6923189/, CC BY 4.0)
 const QUESTIONS = ["What do you love about this world?", "What allows you to stay?", "What inspires you?", "What reminds you that this is life?"];
 
 const Intro = (() => {
