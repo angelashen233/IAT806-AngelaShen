@@ -59,6 +59,6 @@ class Garden {
         .filter((line, n) => line || n === 3)
         .join("\r\n"),
     );
-    return ["The Bench and the Butterflies", "", ...parts].join("\r\n");
+    return ["Butterflies of Whys", "", ...parts].join("\r\n");
   }
 }

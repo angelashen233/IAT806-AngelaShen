@@ -1,4 +1,4 @@
-// FINAL2: The Bench and the Butterflies
+// FINAL2: Butterflies of Whys
 // Someone is resting on a bench with a beautiful view. They're empty and tired. What you share becomes a
 // butterfly that lands on them and pours in a layer of sand. They talk with you, get their energy back,
 // and in the end they get up and walk off into the day. The butterflies stay for the next visitor to find.
